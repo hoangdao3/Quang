@@ -21,24 +21,18 @@ FE/.angular/cache/
 npm-debug.log
 yarn-error.log
 
-############################
-# Python services          #
-############################
-# Ignore Python virtual envs
-services/**/venv/
-services/**/__pycache__/
-services/**/.pytest_cache/
-services/**/*.pyc
-
 #################################
-# Java Spring Boot Microservices
+# Spring Boot Backend
 #################################
 # Build output
-services/**/target/
-services/**/build/
+backend/target/
+backend/build/
+backend/uploads/
+uploads/
+.local/
 
 # Logs
-services/**/*.log
+backend/**/*.log
 
 # JVM files
 *.class

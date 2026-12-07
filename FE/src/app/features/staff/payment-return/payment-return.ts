@@ -81,8 +81,10 @@ export class PaymentReturn implements OnInit {
       next: (response) => {
         console.log('✓ Backend API Response:', response);
         
-        this.success = true;
-        this.message = 'Thanh toán thành công!';
+        this.success = response?.status === 'SUCCESS' || response?.status === 'ALREADY_CONFIRMED';
+        this.message = this.success
+          ? 'Thanh toán thành công!'
+          : (response?.message || 'Không xác thực được kết quả thanh toán.');
         this.loading = false;
         
         // Redirect tùy theo loại thanh toán

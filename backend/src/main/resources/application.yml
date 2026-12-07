@@ -1,0 +1,55 @@
+server:
+  port: ${PORT:8088}
+spring:
+  config:
+    import: optional:file:./.local/vnpay.properties,optional:file:../.local/vnpay.properties
+  application:
+    name: clinic
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/do_an}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:clinic_local}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: Asia/Ho_Chi_Minh
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 3000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
+jwt:
+  secret: ${JWT_SECRET:Y2xpbmljLWxvY2FsLWRldmVsb3BtZW50LXNlY3JldC1rZXktMzItYnl0ZXM=}
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}
+  upload-directory: ${UPLOAD_DIRECTORY:./uploads}
+  mail-enabled: ${MAIL_ENABLED:false}
+  branch:
+    central-warehouse-id: ${CENTRAL_WAREHOUSE_ID:649847b6-3def-4a78-bbe1-f480b4bbbfaf}
+inventory:
+  warning:
+    threshold: 20
+vnpay:
+  tmnCode: ${VNPAY_TMN_CODE:}
+  hashSecret: ${VNPAY_HASH_SECRET:}
+  url: ${VNPAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+  returnUrl: ${VNPAY_RETURN_URL:http://localhost:4200/payment-return}
+  ipnUrl: ${VNPAY_IPN_URL:http://localhost:8088/api/v1/payment/vnpay-ipn}
+management:
+  health:
+    mail:
+      enabled: ${app.mail-enabled}
+  endpoints:
+    web:
+      exposure:
+        include: health,info

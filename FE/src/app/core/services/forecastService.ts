@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -38,7 +39,7 @@ export interface BatchForecastRequest {
   providedIn: 'root'
 })
 export class ForecastService {
-  private apiUrl = 'http://localhost:5000/api/forecast';
+  private apiUrl = environment.apiUrl + '/api/forecast';
 
   constructor(private http: HttpClient) {}
 

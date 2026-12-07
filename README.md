@@ -1,249 +1,106 @@
+# Hệ thống quản lý phòng khám — Monolith
 
-# Tổng quan dự án Quản lý Y tế
+Hệ thống gồm frontend Angular, **một ứng dụng Spring Boot** và một cơ sở dữ liệu PostgreSQL. Frontend gọi trực tiếp backend; các module gọi Java nội bộ và dùng chung transaction/database. Không cần API gateway, Eureka, Redis, MongoDB, Feign hoặc tiến trình Python. Tính năng chatbot đã được bỏ; chat trực tiếp bác sĩ–bệnh nhân vẫn được giữ.
 
+## Cấu trúc
 
-## 1. Mục tiêu dự án
-Hệ thống được xây dựng với mục đích chính là giúp khách hàng (bệnh nhân) chủ động đăng ký lịch khám bệnh với bác sĩ, từ đó tối ưu hóa thời gian đến khám, giảm thiểu tình trạng chờ đợi và hạn chế tập trung đông người tại cơ sở y tế, đặc biệt trong thời kỳ dịch bệnh phức tạp.
+```text
+FE/                  Angular
+backend/             Một Maven project, một Spring Boot executable JAR
+  src/main/java/
+    com/clinic/      Entry point, bảo mật/CORS, lưu ảnh, dự báo
+    com/service/     Tài khoản, chat, lịch hẹn, hồ sơ bệnh án
+    com/product_inventory_service/   Sản phẩm, kho
+    com/reporting_service/           Báo cáo, xuất Excel/PDF
+backup_db/init.sql   Bản sao dữ liệu có sẵn, giữ nguyên tên bảng/UUID
+scripts/             Kiểm tra các luồng API và WebSocket
+```
 
-Bên cạnh đó, hệ thống còn cung cấp các tính năng cập nhật tin tức y tế mới nhất, chia sẻ cẩm nang sức khỏe do các bác sĩ biên soạn, giúp khách hàng nâng cao kiến thức và bảo vệ sức khỏe trong mùa dịch.
+Tên package nghiệp vụ cũ được giữ để giảm thay đổi các entity/DTO; chúng được build và chạy trong cùng một backend. Các lớp `client` hiện là adapter gọi bean Java trực tiếp, không gọi HTTP vòng lại vào ứng dụng.
 
-Đối với bác sĩ, hệ thống hỗ trợ chủ động quản lý thời gian khám bệnh thông qua việc đăng ký lịch khám, đồng thời tạo môi trường để bác sĩ chia sẻ kiến thức, kinh nghiệm y khoa đến cộng đồng thông qua các bài viết, cẩm nang sức khỏe.
+Thư mục triển khai microservice cũ đã được xóa. Khi dùng IntelliJ, mở/import `backend/pom.xml` để làm việc với backend hiện tại.
 
-Tóm lại, hệ thống hướng tới mục tiêu:
-- Chủ động hóa quy trình đặt lịch khám cho bệnh nhân và bác sĩ.
-- Giảm tải, hạn chế tập trung đông người tại nơi khám bệnh.
-- Cập nhật tin tức y tế, chia sẻ cẩm nang sức khỏe từ bác sĩ.
-- Hỗ trợ bác sĩ quản lý lịch khám và truyền đạt kiến thức y khoa đến khách hàng.
+## Chạy local
 
+Cần Java 21+, Maven 3.9+, Node.js 22 và PostgreSQL 17. Docker chỉ dùng để chạy database nếu máy chưa có PostgreSQL.
 
-## 2. Kiến trúc tổng thể
-Dự án áp dụng kiến trúc microservices, mỗi chức năng chính được triển khai thành một dịch vụ độc lập, giao tiếp qua API Gateway. Điều này giúp hệ thống dễ mở rộng, bảo trì, triển khai linh hoạt và tăng khả năng chịu lỗi.
+Từ thư mục gốc:
 
-## 3. Luồng hoạt động cực kỳ chi tiết
+```powershell
+docker compose up -d db
+mvn -f backend/pom.xml spring-boot:run
+```
 
-3.1. Luồng đặt lịch khám bệnh
-**Vai trò:** Bệnh nhân, bác sĩ, nhân viên
-**Các bước:**
-1. Bệnh nhân đăng nhập vào hệ thống qua giao diện Angular FE.
-2. Chọn chức năng "Đặt lịch khám" và nhập thông tin: ngày, giờ, chuyên khoa, bác sĩ mong muốn.
-3. FE gửi request đến API Gateway.
-4. API Gateway chuyển tiếp đến Appointment Service.
-5. Appointment Service kiểm tra lịch trống của bác sĩ, xác thực thông tin bệnh nhân qua Medical Record Service.
-6. Nếu hợp lệ, Appointment Service tạo lịch hẹn mới, lưu vào database.
-7. Appointment Service gửi thông báo xác nhận qua email/SMS (tích hợp Notification Service nếu có).
-8. Bác sĩ và nhân viên nhận thông báo về lịch hẹn mới qua giao diện FE.
-9. Bệnh nhân có thể xem, sửa, hủy lịch hẹn trên FE. Mỗi thao tác đều gửi request qua API Gateway đến Appointment Service để cập nhật trạng thái.
-10. Lịch hẹn được đồng bộ với Medical Record Service để cập nhật lịch sử khám bệnh.
+Trong terminal thứ hai:
 
-**Dữ liệu trao đổi:** Thông tin bệnh nhân, lịch hẹn, trạng thái xác nhận, thông báo.
-**Dịch vụ liên quan:** FE, API Gateway, Appointment Service, Medical Record Service, Notification Service (nếu có).
+```powershell
+cd FE
+npm ci
+npm start
+```
 
----
+- Frontend: http://localhost:4200
+- Backend: http://localhost:8088
+- Health: http://localhost:8088/actuator/health
+- Swagger: http://localhost:8088/swagger-ui/index.html
+- PostgreSQL local: `localhost:5436`, database `do_an`, user `postgres`, password local `clinic_local`.
+- Admin mặc định nếu chưa tồn tại: `admin@gmail.com` / `sa123456`.
 
-3.2. Luồng quản lý hồ sơ bệnh án
-**Vai trò:** Bác sĩ, bệnh nhân, nhân viên
-**Các bước:**
-1. Bác sĩ đăng nhập, truy cập chức năng "Hồ sơ bệnh án" trên FE.
-2. FE gửi request đến API Gateway, chuyển tiếp đến Medical Record Service.
-3. Medical Record Service xác thực quyền truy cập (chỉ bác sĩ hoặc bệnh nhân liên quan mới xem/sửa được).
-4. Bác sĩ xem thông tin bệnh sử, kết quả xét nghiệm, hình ảnh, đơn thuốc.
-5. Bác sĩ cập nhật thông tin khám, thêm ghi chú, upload tài liệu mới (hình ảnh, file PDF).
-6. Medical Record Service lưu dữ liệu mới, đồng bộ với các dịch vụ liên quan (ví dụ: Prediction Service để phân tích dữ liệu mới).
-7. Bệnh nhân có thể xem hồ sơ cá nhân, tải về tài liệu, nhưng không được sửa.
-8. Nhân viên hỗ trợ cập nhật thông tin hành chính, bảo hiểm.
+Compose tự nhập `backup_db/init.sql` **khi volume database được tạo lần đầu**. Chạy lại không ghi đè dữ liệu. Có thể dùng PostgreSQL đã cài sẵn bằng các biến `DB_URL`, `DB_USER`, `DB_PASSWORD`; khi đó không cần Docker. Hibernate giữ nguyên tên bảng của bản cũ và cập nhật schema bằng `ddl-auto=update`.
 
-**Dữ liệu trao đổi:** Hồ sơ bệnh án, tài liệu, hình ảnh, quyền truy cập.
-**Dịch vụ liên quan:** FE, API Gateway, Medical Record Service, Prediction Service.
+Build JAR:
 
----
+```powershell
+mvn -f backend/pom.xml package
+java -jar backend/target/clinic-1.0.0.jar
+```
 
-3.3. Luồng tư vấn qua Chatbot
-**Vai trò:** Bệnh nhân, chatbot AI
-**Các bước:**
-1. Bệnh nhân truy cập chức năng "Chatbot tư vấn" trên FE.
-2. Nhập câu hỏi hoặc chọn chủ đề tư vấn (triệu chứng, quy trình khám, đặt lịch).
-3. FE gửi request đến API Gateway, chuyển tiếp đến Chatbot Service.
-4. Chatbot Service xử lý ngôn ngữ tự nhiên, truy vấn dữ liệu từ Medical Record Service (nếu cần cá nhân hóa).
-5. Chatbot trả lời bệnh nhân, hướng dẫn quy trình, giải đáp thắc mắc, hoặc đề xuất đặt lịch khám.
-6. Nếu cần, chatbot có thể chuyển tiếp cuộc hội thoại cho nhân viên hỗ trợ thực tế.
-7. Lịch sử chat được lưu lại để cải thiện AI và phục vụ phân tích sau này.
+## Cấu hình
 
-**Dữ liệu trao đổi:** Nội dung chat, thông tin bệnh nhân, lịch sử hội thoại.
-**Dịch vụ liên quan:** FE, API Gateway, Chatbot Service, Medical Record Service.
+Backend đọc biến môi trường, xem [application.yml](backend/src/main/resources/application.yml). Đổi địa chỉ backend tại [environment.ts](FE/src/environments/environment.ts) nếu đổi `PORT`. CORS dùng `FRONTEND_URL` (mặc định `http://localhost:4200`).
 
----
+Ảnh upload được lưu dưới `./uploads`, trả URL `/uploads/...`, không cần tài khoản lưu trữ bên ngoài. Giữ thư mục này khi chuyển máy hoặc triển khai. Tin nhắn chat lưu trong PostgreSQL; trạng thái online lưu trong bộ nhớ và được thiết lập lại khi người dùng kết nối sau khi backend khởi động lại.
 
-3.4. Luồng dự đoán bệnh bằng AI
-**Vai trò:** Bác sĩ, Prediction Service
-**Các bước:**
-1. Bác sĩ truy cập hồ sơ bệnh nhân, chọn chức năng "Dự đoán nguy cơ bệnh".
-2. FE gửi dữ liệu bệnh nhân (lịch sử khám, kết quả xét nghiệm, triệu chứng) đến API Gateway.
-3. API Gateway chuyển tiếp đến Prediction Service.
-4. Prediction Service xử lý dữ liệu, áp dụng mô hình AI/ML để phân tích nguy cơ bệnh.
-5. Kết quả dự đoán (xác suất mắc bệnh, khuyến nghị) trả về cho bác sĩ qua FE.
-6. Bác sĩ sử dụng kết quả để tư vấn, lên phác đồ điều trị, hoặc cảnh báo bệnh nhân.
-7. Kết quả dự đoán được lưu vào Medical Record Service để theo dõi lâu dài.
+`CENTRAL_WAREHOUSE_ID` mặc định trỏ đến chi nhánh Trung tâm trong bản sao SQL. Nếu dùng database mới không có dữ liệu mẫu, đặt biến này bằng UUID chi nhánh kho trung tâm đã tạo.
 
-**Dữ liệu trao đổi:** Dữ liệu bệnh nhân, kết quả dự đoán, khuyến nghị.
-**Dịch vụ liên quan:** FE, API Gateway, Prediction Service, Medical Record Service.
+Gửi email tắt mặc định. Muốn sử dụng, đặt `MAIL_ENABLED=true` cùng các biến `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` phù hợp SMTP server.
 
----
+Thông tin VNPay cũ đã được khôi phục vào `.local/vnpay.properties` (Git bỏ qua). Spring Boot tự nạp file này khi chạy từ thư mục gốc hoặc `backend`; các biến môi trường `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `VNPAY_RETURN_URL` có thể ghi đè cấu hình. Callback frontend hiện là `http://localhost:4200/payment-return`.
 
-3.5. Luồng quản lý kho vật tư, thuốc men
-**Vai trò:** Nhân viên kho, bác sĩ, Product Inventory Service
-**Các bước:**
-1. Nhân viên kho đăng nhập, truy cập chức năng "Quản lý kho" trên FE.
-2. FE gửi request đến API Gateway, chuyển tiếp đến Product Inventory Service.
-3. Nhân viên kiểm tra tồn kho, nhập/xuất vật tư, cập nhật số lượng.
-4. Khi bác sĩ kê đơn thuốc hoặc đặt lịch khám, hệ thống kiểm tra tồn kho tự động để đảm bảo đủ vật tư/thuốc.
-5. Product Inventory Service cảnh báo khi số lượng vật tư/thuốc dưới ngưỡng tối thiểu.
-6. Lịch sử xuất nhập tồn được lưu lại để phục vụ báo cáo và kiểm toán.
+Để khôi phục cấu hình từ lịch sử Git trên máy khác:
 
-**Dữ liệu trao đổi:** Thông tin vật tư, thuốc men, số lượng tồn kho, lịch sử xuất nhập.
-**Dịch vụ liên quan:** FE, API Gateway, Product Inventory Service.
+```powershell
+& ./scripts/restore-vnpay-config.ps1
+```
 
----
+Đã kiểm tra 6 phiên bản cấu hình, có 2 bộ merchant/key khác nhau; cả hai bị VNPay sandbox trả về **“The terminal (website) not approved”** vào ngày 07/12/2026. Backend tạo được URL có chữ ký và chặn callback giả; để thanh toán được trên cổng, merchant cần được VNPay duyệt/kích hoạt. Không thay bằng merchant của người khác hoặc tự coi thanh toán là thành công.
 
-3.6. Luồng báo cáo doanh thu, hiệu suất
-**Vai trò:** Quản trị viên, Reporting Service
-**Các bước:**
-1. Quản trị viên đăng nhập, truy cập chức năng "Báo cáo" trên FE.
-2. Chọn loại báo cáo: doanh thu, hiệu suất khám chữa bệnh, thống kê bệnh nhân, v.v.
-3. FE gửi request đến API Gateway, chuyển tiếp đến Reporting Service.
-4. Reporting Service tổng hợp dữ liệu từ các dịch vụ: Appointment, Medical Record, Product Inventory, v.v.
-5. Xử lý, phân tích dữ liệu, xuất báo cáo theo tiêu chí thời gian, phòng ban, bác sĩ.
-6. Kết quả báo cáo trả về FE dưới dạng bảng, biểu đồ, file xuất (PDF, Excel).
-7. Quản trị viên sử dụng báo cáo để ra quyết định quản trị, tối ưu vận hành.
+Có thể chạy lại `node scripts/check-vnpay.mjs` sau khi backend hoạt động; script dùng tài khoản E2E từ `.local/smoke-result.json`, kiểm tra tạo link và xác thực callback, rồi truy cập sandbox mà không thực hiện thanh toán. Nếu VNPay từ chối, script báo lỗi và lưu lý do vào `.local/vnpay-result.json`.
 
-**Dữ liệu trao đổi:** Dữ liệu lịch hẹn, hồ sơ bệnh án, kho, doanh thu, thống kê.
-**Dịch vụ liên quan:** FE, API Gateway, Reporting Service, các dịch vụ dữ liệu.
+Dự báo kho chạy trong Spring Boot, dùng mức tiêu thụ trung bình/ngày từ hóa đơn đã thanh toán để ước tính 7 ngày tiếp theo. Đây là phương pháp thống kê đơn giản, không phải mô hình Python/ML. Sản phẩm chưa có lịch sử trả thông báo chưa đủ dữ liệu.
 
----
+## Kiểm tra
 
-3.7. Luồng phân quyền, quản lý người dùng
-**Vai trò:** Quản trị viên, Sys Service
-**Các bước:**
-1. Quản trị viên truy cập chức năng "Quản lý người dùng" trên FE.
-2. FE gửi request đến API Gateway, chuyển tiếp đến Sys Service.
-3. Quản trị viên tạo mới, sửa, xóa tài khoản người dùng, phân quyền theo vai trò (bác sĩ, bệnh nhân, nhân viên, quản trị viên).
-4. Sys Service xác thực, lưu thông tin người dùng, phân quyền truy cập cho các dịch vụ khác.
-5. Khi người dùng đăng nhập, hệ thống kiểm tra quyền truy cập để hiển thị chức năng phù hợp.
-6. Lịch sử hoạt động của người dùng được lưu lại để phục vụ kiểm toán, bảo mật.
+Với database đang chạy:
 
-**Dữ liệu trao đổi:** Thông tin người dùng, quyền truy cập, lịch sử hoạt động.
-**Dịch vụ liên quan:** FE, API Gateway, Sys Service, các dịch vụ khác.
+```powershell
+mvn -f backend/pom.xml test
+```
 
----
+Kiểm thử transaction tạo fixture có UUID riêng rồi dọn fixture sau khi chạy. Kiểm tra tính nguyên tử khi thanh toán thiếu hàng, không trừ kho lần hai khi xác nhận lặp, và online nhiều phiên của bác sĩ.
 
-## 4. Mô tả chi tiết các dịch vụ
+Với backend đang chạy:
 
-## 3. Mô tả chi tiết các dịch vụ
+```powershell
+node scripts/smoke-test.mjs
+```
 
-Frontend (FE)
-- Xây dựng bằng Angular, cung cấp giao diện cho các vai trò: quản trị viên, bác sĩ, nhân viên, bệnh nhân.
-- Tích hợp các tính năng: đặt lịch, xem hồ sơ bệnh án, chat với chatbot, quản lý kho, xem báo cáo doanh thu.
-- Responsive, dễ sử dụng trên nhiều thiết bị.
+Smoke test tạo dữ liệu `E2E`, chạy API thật cho các vai trò admin/bác sĩ/nhân viên/bệnh nhân, đặt và hủy lịch, bệnh án/đơn thuốc, kho, hóa đơn, báo cáo và WebSocket chat. Dữ liệu E2E được giữ để có thể xem lại; kết quả nằm trong `.local/smoke-result.json`. Có thể đặt `API_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` nếu môi trường khác mặc định.
 
-API Gateway
-- Đóng vai trò trung gian, bảo mật và định tuyến các request từ frontend đến các dịch vụ backend.
-- Hỗ trợ xác thực, phân quyền truy cập.
+Build frontend production:
 
-Eureka Server
-- Quản lý đăng ký và phát hiện các microservice, giúp các dịch vụ tự động nhận biết nhau khi triển khai mới hoặc thay đổi.
+```powershell
+npm --prefix FE run build
+```
 
-Appointment Service
-- Quản lý toàn bộ quy trình đặt lịch khám: tạo, sửa, hủy lịch hẹn.
-- Tích hợp thông báo tự động cho bệnh nhân và bác sĩ.
-- Hỗ trợ kiểm tra lịch trống, tránh trùng lịch.
-
-Medical Record Service
-- Lưu trữ, cập nhật và truy xuất hồ sơ bệnh án điện tử.
-- Hỗ trợ upload tài liệu, hình ảnh liên quan đến bệnh nhân.
-- Phân quyền truy cập theo vai trò (bác sĩ, bệnh nhân, nhân viên).
-
-Chatbot Service
-- Tích hợp AI chatbot hỗ trợ tư vấn sức khỏe, trả lời câu hỏi thường gặp, hướng dẫn quy trình khám chữa bệnh.
-- Chatbot có thể học từ dữ liệu thực tế để cải thiện chất lượng trả lời.
-
-Prediction Service
-- Ứng dụng AI/ML để dự đoán nguy cơ bệnh dựa trên dữ liệu bệnh nhân.
-- Hỗ trợ bác sĩ ra quyết định điều trị, cảnh báo sớm các nguy cơ.
-
-Product Inventory Service
-- Quản lý kho vật tư, thuốc men, thiết bị y tế.
-- Theo dõi xuất nhập tồn, cảnh báo khi sắp hết hàng.
-- Tích hợp với các dịch vụ khác để kiểm tra tồn kho khi đặt lịch hoặc kê đơn.
-
-Reporting Service
-- Tổng hợp dữ liệu hoạt động, doanh thu, hiệu suất khám chữa bệnh.
-- Xuất báo cáo theo nhiều tiêu chí: thời gian, phòng ban, bác sĩ, loại dịch vụ.
-- Hỗ trợ ra quyết định quản trị và tối ưu vận hành.
-
-Sys Service
-- Quản lý các chức năng hệ thống chung: người dùng, phân quyền, cấu hình hệ thống.
-
-## 4. Công nghệ sử dụng
-- Backend: Java (Spring Boot) cho các dịch vụ chính, Python cho AI/ML và chatbot.
-- Frontend: Angular.
-- Docker, Docker Compose để đóng gói và triển khai dịch vụ.
-- Eureka Server cho service discovery.
-- Kiến trúc Microservices.
-
-
-## 5. Phân quyền và chức năng chi tiết của từng vai trò
-
-### 5.1. Thành viên hệ thống (tất cả người dùng đã đăng ký)
-- Đăng nhập, đăng xuất hệ thống
-- Đăng ký tài khoản mới
-- Thay đổi thông tin cá nhân, đổi mật khẩu
-- Xem cẩm nang sức khỏe do bác sĩ chia sẻ
-- Xem tin tức y tế mới nhất
-
-### 5.2. Khách hàng (bệnh nhân)
-- Đặt lịch khám bệnh (cho bản thân hoặc người thân): chọn bác sĩ, chuyên khoa, thời gian, nhập thông tin người khám
-- Xem, sửa, hủy lịch khám đã đặt
-- Xem kết quả khám bệnh, đơn thuốc, lịch sử khám
-- Thanh toán dịch vụ khám bệnh trực tuyến
-- Chat trực tiếp với bác sĩ qua hệ thống chat (trao đổi, hỏi đáp)
-- Phản hồi, đánh giá về bác sĩ sau khi khám
-- Quản lý thông tin cá nhân, cập nhật hồ sơ
-
-### 5.3. Bác sĩ
-- Đăng ký lịch khám, quản lý lịch làm việc cá nhân
-- Xem danh sách bệnh nhân đã đặt lịch, chi tiết từng ca khám
-- Cập nhật kết quả khám bệnh, nhập chẩn đoán, kê đơn thuốc cho bệnh nhân
-- Viết, chia sẻ cẩm nang sức khỏe, bài viết chuyên môn lên hệ thống
-- Chat trực tiếp với bệnh nhân qua hệ thống chat (trao đổi, tư vấn)
-- Quản lý thông tin cá nhân, cập nhật hồ sơ bác sĩ
-
-### 5.4. Nhân viên (Staff)
-- Hỗ trợ khách hàng đăng ký, sửa, hủy lịch khám bệnh (thay mặt bệnh nhân thao tác trên hệ thống)
-- Quản lý, cập nhật thông tin hành chính, bảo hiểm cho bệnh nhân
-- Quản lý kho vật tư, thuốc men: nhập kho, xuất kho, kiểm kê số lượng, cập nhật tồn kho
-- Hỗ trợ bác sĩ cập nhật hồ sơ bệnh án, nhập thông tin hành chính cho bệnh nhân
-- Xem danh sách lịch khám, hỗ trợ điều phối bệnh nhân
-
-### 5.5. Quản lý (quản trị viên)
-- Quản lý tài khoản khách hàng: thêm, sửa, khóa/mở tài khoản
-- Quản lý bác sĩ: thêm tài khoản, sửa thông tin, khóa/mở tài khoản
-- Quản lý nhân viên: thêm, sửa, khóa/mở tài khoản
-- Quản lý tin tức y tế, cẩm nang sức khỏe: đăng mới, cập nhật, xóa bài viết
-- Xem thống kê số lượng đặt lịch khám theo tháng, doanh thu, hiệu suất hoạt động
-- Quản lý phân quyền, cấu hình hệ thống
-
-## 6. Điểm nổi bật
-- Tích hợp AI/ML vào quy trình khám chữa bệnh.
-- Chatbot thông minh hỗ trợ bệnh nhân 24/7.
-- Quản lý dữ liệu tập trung, bảo mật cao.
-- Kiến trúc microservices dễ mở rộng, bảo trì.
-- Giao diện hiện đại, thân thiện, đa nền tảng.
-
-## 7. Hướng dẫn sử dụng
-1. Triển khai các dịch vụ bằng Docker Compose.
-2. Truy cập giao diện web qua địa chỉ cấu hình.
-3. Đăng nhập theo vai trò để sử dụng các chức năng tương ứng.
-4. Tham khảo tài liệu chi tiết trong từng thư mục dịch vụ hoặc liên hệ nhóm phát triển để được hỗ trợ.
-
----
-
-> Vui lòng xem chi tiết từng dịch vụ trong các thư mục tương ứng hoặc liên hệ nhóm phát triển để biết thêm thông tin.
+Xem phạm vi và kết quả kiểm tra tại [docs/verification.md](docs/verification.md).

@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -20,7 +21,7 @@ export type CreateBranchDto = Pick<Branch, 'branchName' | 'address' | 'phoneNumb
 })
 export class BranchService {
   // API base URL
-  private apiUrl = 'http://localhost:8080/branches';
+  private apiUrl = environment.apiUrl + '/branches';
 
   constructor(private http: HttpClient) { }
 

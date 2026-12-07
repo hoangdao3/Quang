@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -36,8 +37,8 @@ export interface ProductSearchResponse {
   providedIn: 'root',
 })
 export class ProductService {
-  private BASE_URL = 'http://localhost:8080/products';
-  private INVENTORY_URL = 'http://localhost:8080/inventory/branch';
+  private BASE_URL = environment.apiUrl + '/products';
+  private INVENTORY_URL = environment.apiUrl + '/inventory/branch';
 
   constructor(private http: HttpClient) {}
 

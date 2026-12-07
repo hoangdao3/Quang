@@ -1,15 +1,9 @@
-# Run PostgreSQL locally
+# Bản sao PostgreSQL
 
-## Requirements
-- Docker
-- Docker Compose
+`init.sql` là dữ liệu của hệ thống ban đầu. Compose tại thư mục gốc tự nhập file này khi tạo volume database lần đầu.
 
-## Start DB
-docker compose up -d
+```powershell
+docker compose up -d db
+```
 
-## Connection
-Host: localhost
-Port: 5432
-DB: do_an_pg
-User: postgres
-Password: hocdinhea
+Kết nối mặc định: `localhost:5436`, database `do_an`, user `postgres`, mật khẩu local `clinic_local`. Volume được giữ khi dừng container. Không nhập lại file SQL vào database đã có dữ liệu.

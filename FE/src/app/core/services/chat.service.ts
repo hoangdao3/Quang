@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, BehaviorSubject, Subject } from 'rxjs';
@@ -44,8 +45,8 @@ export interface ChatNotification {
   providedIn: 'root'
 })
 export class ChatService {
-  private apiUrl = 'http://localhost:8080/api/chat';
-  private wsUrl = 'http://localhost:8080/ws-chat';
+  private apiUrl = environment.apiUrl + '/api/chat';
+  private wsUrl = environment.apiUrl + '/ws-chat';
   
   private stompClient: Client | null = null;
   private connected$ = new BehaviorSubject<boolean>(false);

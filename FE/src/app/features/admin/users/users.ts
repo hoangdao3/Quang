@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -103,7 +104,7 @@ export class AdminUsers implements OnInit, OnDestroy {
     role: new FormControl('', [Validators.required]), // doctor hoặc staff
   });
 
-  private apiUrl = 'http://localhost:8080';
+  private apiUrl = environment.apiUrl;
 
   constructor(
     private http: HttpClient,

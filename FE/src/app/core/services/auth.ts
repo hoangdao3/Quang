@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -65,7 +66,7 @@ export interface UpdatePatientProfileDto {
   providedIn: 'root'
 })
 export class AuthService {
-  private apiUrl = 'http://localhost:8080'; 
+  private apiUrl = environment.apiUrl;
   private readonly TOKEN_KEY = 'healthcare_token'; 
   private readonly USER_ID_KEY = 'healthcare_user_id';
   private cachedRole: string | null = null;
