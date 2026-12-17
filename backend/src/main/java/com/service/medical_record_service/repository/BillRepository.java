@@ -15,4 +15,16 @@ public interface BillRepository extends JpaRepository<Bill, UUID>, JpaSpecificat
 
   List<Bill> findByBranchId(UUID branchId);
 
+  @org.springframework.data.jpa.repository.Query("""
+      select b.paidAt as paidAt, b.totalAmount as totalAmount from Bill b
+      where b.status = com.service.medical_record_service.entity.Enum.BillStatus.PAID
+      and b.paidAt >= :start and b.paidAt < :end
+      """)
+  List<Receipt> receiptsBetween(java.time.Instant start, java.time.Instant end);
+
+  interface Receipt {
+    java.time.Instant getPaidAt();
+    java.math.BigDecimal getTotalAmount();
+  }
+
 }

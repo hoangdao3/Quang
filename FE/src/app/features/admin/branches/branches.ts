@@ -6,6 +6,8 @@ import { finalize } from 'rxjs';
 // ✅ IMPORT INTERFACES FROM SERVICE
 import { BranchService, Branch, CreateBranchDto } from '../../../core/services/branch.service'; 
 import { AuthService } from '../../../core/services/auth'; 
+import { FormsModule } from '@angular/forms';
+import { Pagination } from '../../../shared/components/pagination/pagination';
 
 @Component({
   selector: 'app-branches',
@@ -13,7 +15,7 @@ import { AuthService } from '../../../core/services/auth';
   imports: [
     CommonModule, 
     ReactiveFormsModule, 
-    DatePipe
+    DatePipe, FormsModule, Pagination
   ],
   templateUrl: './branches.html',
   styleUrls: ['./branches.scss']
@@ -29,6 +31,7 @@ export class BranchesComponent implements OnInit {
   public branches: Branch[] = [];
   public isLoading = false;
   public isSubmitting = false; 
+  page = 0; size = 10; total = 0; search = ''; private queryId = 0;
 
   // Modal Thêm/Sửa
   public showBranchModal = false;
@@ -56,18 +59,17 @@ export class BranchesComponent implements OnInit {
   }
 
   loadBranches(): void {
+    const query = ++this.queryId;
     this.isLoading = true;
-    this.branchService.getBranches()
-      .pipe(finalize(() => this.isLoading = false))
-      .subscribe({
-        next: (data) => {
-          this.branches = data;
-          console.log('✅ Branches loaded:', data);
-        },
-        error: (err) => {
-          console.error('❌ Lỗi khi tải danh sách chi nhánh:', err);
-        }
-      });
+    this.branchService.getPage(this.page, this.size, this.search.trim()).subscribe({
+      next: result => {
+        if (query !== this.queryId) return;
+        this.branches = result.content; this.total = result.totalElements;
+        if (!this.branches.length && this.page > 0) { this.page = Math.max(0, result.totalPages - 1); this.loadBranches(); return; }
+        this.isLoading = false;
+      },
+      error: () => { if (query === this.queryId) { this.branches = []; this.total = 0; this.isLoading = false; } }
+    });
   }
 
   // --- Logic Modal Thêm/Sửa ---

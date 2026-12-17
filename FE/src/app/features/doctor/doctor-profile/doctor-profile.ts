@@ -4,11 +4,12 @@ import { RouterModule } from '@angular/router';
 import { AuthService, DoctorProfileDto } from '../../../core/services/auth';
 import { ToastrService } from 'ngx-toastr';
 import * as AOS from 'aos';
+import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-doctor-profile',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, FormsModule],
   templateUrl: './doctor-profile.html',
   styleUrls: ['./doctor-profile.scss']
 })
@@ -20,6 +21,12 @@ export class DoctorProfile implements OnInit {
   defaultAvatar: string = '';
   avatarLoadError: boolean = false;
   activeTab: string = 'overview';
+  profileForm = { fullName: '', phoneNumber: '', specialty: '', degree: '' };
+  currentPassword = '';
+  newPassword = '';
+  confirmPassword = '';
+  isSavingProfile = false;
+  isChangingPassword = false;
 
   constructor(
     private authService: AuthService,
@@ -44,6 +51,12 @@ export class DoctorProfile implements OnInit {
       next: (profile) => {
         if (profile) {
           this.doctorProfile = profile;
+          this.profileForm = {
+            fullName: profile.user?.fullName || '',
+            phoneNumber: profile.user?.phoneNumber || '',
+            specialty: profile.specialty || '',
+            degree: profile.degree || ''
+          };
 
           if (profile.user?.avatarUrl) {
             this.currentAvatarUrl = profile.user.avatarUrl;
@@ -126,6 +139,45 @@ export class DoctorProfile implements OnInit {
 
   setActiveTab(tab: string): void {
     this.activeTab = tab;
+  }
+
+  saveProfile(): void {
+    if (this.isSavingProfile) return;
+    this.isSavingProfile = true;
+    this.authService.updateDoctorProfile(this.profileForm).subscribe({
+      next: () => {
+        this.isSavingProfile = false;
+        this.toastr.success('Đã cập nhật hồ sơ.');
+        this.loadDoctorProfile();
+        this.setActiveTab('overview');
+      },
+      error: error => {
+        this.isSavingProfile = false;
+        this.toastr.error(error.error?.message || 'Không cập nhật được hồ sơ.');
+      }
+    });
+  }
+
+  changePassword(): void {
+    if (this.isChangingPassword) return;
+    if (this.newPassword.length < 8 || this.newPassword !== this.confirmPassword) {
+      this.toastr.error('Mật khẩu mới cần ít nhất 8 ký tự và phải khớp xác nhận.');
+      return;
+    }
+    this.isChangingPassword = true;
+    this.authService.changePassword(this.currentPassword, this.newPassword).subscribe({
+      next: () => {
+        this.isChangingPassword = false;
+        this.currentPassword = '';
+        this.newPassword = '';
+        this.confirmPassword = '';
+        this.toastr.success('Đã đổi mật khẩu.');
+      },
+      error: error => {
+        this.isChangingPassword = false;
+        this.toastr.error(error.error?.message || 'Không đổi được mật khẩu.');
+      }
+    });
   }
 
   get avatarUrl(): string {

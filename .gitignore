@@ -30,6 +30,8 @@ backend/build/
 backend/uploads/
 uploads/
 .local/
+backup_db/local/
+backup_db/database_do_an.sql
 
 # Logs
 backend/**/*.log

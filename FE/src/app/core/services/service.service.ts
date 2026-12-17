@@ -2,6 +2,7 @@ import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PageResult } from '../models/page-result';
 
 // Interface cho vật tư tiêu hao trong dịch vụ
 export interface ServiceMaterial {
@@ -65,6 +66,10 @@ export class ServiceService {
 
   getServices(): Observable<ServiceDto[]> {
     return this.http.get<ServiceDto[]>(`${this.apiUrl}/services`);
+  }
+
+  searchPage(request: ServiceSearchRequest) {
+    return this.http.post<PageResult<ServiceDto>>(this.apiUrl + '/services/search/page', request);
   }
 
   getServiceById(id: string): Observable<ServiceDetailResponse> {

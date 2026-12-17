@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: do_an
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-clinic_local}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-1}
     volumes:
       - clinic_data:/var/lib/postgresql/data
       - ./backup_db/init.sql:/docker-entrypoint-initdb.d/001-data.sql:ro

@@ -74,7 +74,7 @@
             <!-- Items List -->
             <div class="cart-items-list">
               <div 
-                *ngFor="let item of cartItems; let i = index"
+                *ngFor="let item of visibleItems; let i = index"
                 class="cart-item"
                 data-aos="fade-up"
                 [attr.data-aos-delay]="i * 50">
@@ -155,6 +155,8 @@
           </div>
         </div>
       </div>
+
+      <app-pagination [page]="page" [size]="size" [total]="cartItems.length" (pageChange)="page = $event" (sizeChange)="size = $event; page = 0"></app-pagination>
 
       <!-- Bottom Section: Summary + Map -->
       <div class="row g-4">

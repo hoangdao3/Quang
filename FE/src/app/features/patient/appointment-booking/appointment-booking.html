@@ -127,7 +127,7 @@
               
               <div class="doctors-grid">
                 <div 
-                  *ngFor="let doctor of doctors"
+                  *ngFor="let doctor of doctors | slice:doctorPage * doctorSize:(doctorPage + 1) * doctorSize"
                   class="doctor-card"
                   [class.selected]="selectedDoctor?.id === doctor.id"
                   (click)="selectDoctor(doctor)">
@@ -154,7 +154,7 @@
                       </div>
                     </div>
                     <div class="doctor-actions">
-                      <button class="btn-contact" (click)="$event.stopPropagation(); startChat(doctor.id)">
+                      <button type="button" class="btn-contact" (click)="$event.stopPropagation(); startChat(doctor.id)">
                         <i class="bi bi-chat-dots"></i>
                         Liên hệ ngay
                       </button>
@@ -311,6 +311,7 @@
                 </div>
               </div>
 
+              <app-pagination [page]="doctorPage" [size]="doctorSize" [sizes]="[6,12,24]" [total]="doctors.length" (pageChange)="doctorPage = $event" (sizeChange)="doctorSize = $event; doctorPage = 0"></app-pagination>
             </div>
           </div>
           

@@ -21,6 +21,12 @@ import java.util.UUID;
 public class ServiceController {
     private final ClinicService clinicService;
 
+    @PostMapping("/search/page")
+    public com.clinic.api.PageResponse<Service> page(@RequestBody ServiceSearchRequest request) {
+        return com.clinic.api.PageResponse.of(clinicService.searchServicesPage(request.getPage(), request.getSize(),
+                request.getSearch(), request.getSortBy(), request.getSortDir()));
+    }
+
     @PostMapping
     @PreAuthorize("hasAuthority('admin')")
     public ResponseEntity<Service> createService(@RequestBody Service service) {

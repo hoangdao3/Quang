@@ -73,11 +73,10 @@ export class LoginForm {
               console.log('🔄 Redirecting to /doctor/dashboard');
               this.router.navigate(['/doctor/dashboard']);
             } else if (this.authService.isStaff()) {
-              console.log('🔄 Redirecting to /staff/medical-records');
-              this.router.navigate(['/staff/medical-records']);
+              this.router.navigate(['/staff', this.authService.getStaffStartPage()]);
             } else {
               console.log('🔄 Redirecting to home');
-              this.router.navigate(['/']);
+              this.router.navigate(['/home']);
             }
           },
           error: (err) => {
@@ -90,7 +89,7 @@ export class LoginForm {
             } else if (this.authService.isStaff()) {
               this.router.navigate(['/staff/dashboard']);
             } else {
-              this.router.navigate(['/']);
+              this.router.navigate(['/home']);
             }
           }
         });

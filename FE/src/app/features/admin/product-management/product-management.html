@@ -52,7 +52,9 @@
               <td>
                 <img [src]="p.imageUrl || p.image" alt="Ảnh" class="product-img-thumb">
               </td>
-              <td class="product-name">{{ p.productName }}</td>
+              <td class="product-name">
+                {{ p.productName }} <span *ngIf="p.active === false" class="badge bg-secondary">Ngừng bán</span>
+              </td>
               <td class="col-actions text-center">
                 <button class="btn-action-sm view" (click)="viewProduct(p)" title="Xem chi tiết">
                   <i class="bi bi-eye"></i>
@@ -60,7 +62,7 @@
                 <button class="btn-action-sm edit" (click)="editProduct(p)" title="Sửa">
                   <i class="bi bi-pencil"></i>
                 </button>
-                <button class="btn-action-sm delete" (click)="deleteProduct(p)" title="Xóa">
+                <button *ngIf="p.active !== false" class="btn-action-sm delete" (click)="deleteProduct(p)" [disabled]="deleting" title="Ngừng bán">
                   <i class="bi bi-trash"></i>
                 </button>
               </td>

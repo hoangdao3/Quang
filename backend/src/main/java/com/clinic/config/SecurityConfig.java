@@ -48,8 +48,9 @@ public class SecurityConfig {
                         String token = header.substring(7);
                         String email = jwtService.extractUsername(token);
                         var user = users.findByEmail(email).orElseThrow();
-                        if (!user.isActive() || !jwtService.isTokenValid(token)) throw new IllegalArgumentException();
-                        var auth = new UsernamePasswordAuthenticationToken(email, null, jwtService.extractAuthorities(token));
+                        if (!user.isActive() || !user.getId().toString().equals(jwtService.extractUserId(token)))
+                            throw new IllegalArgumentException("Invalid account");
+                        var auth = new UsernamePasswordAuthenticationToken(email, null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(user.getRole().name().toLowerCase(java.util.Locale.ROOT))));
                         SecurityContextHolder.getContext().setAuthentication(auth);
                     } catch (Exception e) {
                         SecurityContextHolder.clearContext();
@@ -64,19 +65,34 @@ public class SecurityConfig {
             .csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(authenticationProvider)
-            .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> res.sendError(401)))
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) -> {
+                    res.setStatus(401);
+                    res.setCharacterEncoding("UTF-8");
+                    res.setContentType("application/json");
+                    res.getWriter().write("{\"code\":401,\"message\":\"Vui lòng đăng nhập.\"}");
+                })
+                .accessDeniedHandler((req, res, ex) -> {
+                    res.setStatus(403);
+                    res.setCharacterEncoding("UTF-8");
+                    res.setContentType("application/json");
+                    res.getWriter().write("{\"code\":403,\"message\":\"Không có quyền truy cập.\"}");
+                }))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/auth/login", "/auth/register/patient", "/swagger-ui/**", "/swagger-ui.html",
                         "/v3/api-docs/**", "/actuator/health", "/ws-chat/**", "/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/branches", "/branches/simple", "/users/doctors", "/users/doctors/simple",
                         "/doctor-profiles/specialties", "/slots/**", "/services/simple", "/products/simple",
-                        "/products/categories", "/products/{id}", "/api/v1/payment/vnpay-return*").permitAll()
+                        "/products/categories", "/products/{id}").permitAll()
                 .requestMatchers(HttpMethod.POST, "/products/search").permitAll()
                 .requestMatchers(HttpMethod.POST, "/products").hasAuthority("admin")
                 .requestMatchers(HttpMethod.PUT, "/products/**").hasAuthority("admin")
                 .requestMatchers(HttpMethod.DELETE, "/products/**").hasAuthority("admin")
                 .requestMatchers(HttpMethod.PATCH, "/inventory/**").hasAnyAuthority("admin", "staff")
-                .requestMatchers("/bills/*/mark-paid", "/bills/staff-purchase").hasAnyAuthority("admin", "staff")
+                .requestMatchers(HttpMethod.DELETE, "/inventory/**").hasAuthority("admin")
+                .requestMatchers(HttpMethod.PUT, "/users/me").hasAnyAuthority("doctor", "staff")
+                .requestMatchers("/bills/*/mark-paid").hasAuthority("staff")
+                .requestMatchers(HttpMethod.POST, "/bills", "/bills/prod", "/bills/staff-purchase").hasAuthority("staff")
                 .requestMatchers(HttpMethod.GET, "/users/getId", "/users/{id}").authenticated()
                 .requestMatchers(HttpMethod.POST, "/users/avatar").authenticated()
                 .requestMatchers("/auth/register/staff", "/users/**", "/reports/**").hasAuthority("admin")

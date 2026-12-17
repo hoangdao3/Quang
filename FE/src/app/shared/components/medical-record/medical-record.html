@@ -70,14 +70,6 @@
 
     <div class="card-footer d-flex justify-content-between">
       <button class="btn btn-secondary btn-sm" (click)="close()">Đóng</button>
-      <button 
-        class="btn btn-primary btn-sm" 
-        (click)="proceedToPayment()"
-        [disabled]="paymentLoading || !data">
-        <span *ngIf="paymentLoading" class="spinner-border spinner-border-sm me-1"></span>
-        <i *ngIf="!paymentLoading" class="bi bi-credit-card me-1"></i>
-        Thanh toán
-      </button>
     </div>
   </div>
 </div>

@@ -137,23 +137,31 @@ public class AppointmentController {
     }
 
     @PostMapping("/staff/appointments")
-    public Page<AppointmentResponseDto> searchForStaff(
+    public Page<AppointmentService.StaffAppointment> searchForStaff(
             Authentication authentication,
             @RequestBody StaffAppointmentSearchRequest req) {
+        return appointmentService.searchAppointmentsForStaff(staffBranch(authentication), req);
+    }
+
+    @PatchMapping("/staff/appointments/{id}/status")
+    @PreAuthorize("hasAuthority('staff')")
+    public ResponseEntity<Void> changeStaffStatus(Authentication authentication, @PathVariable UUID id,
+                                                   @RequestBody UpdateAppointmentStatusRequest request) {
+        appointmentService.changeStaffStatus(staffBranch(authentication), id, request.getStatus());
+        return ResponseEntity.noContent().build();
+    }
+
+    private UUID staffBranch(Authentication authentication) {
         String staffEmail = authentication.getName();
         StaffSearchRequest staffReq = new StaffSearchRequest();
         staffReq.setEmail(staffEmail);
         staffReq.setRole("staff");
         staffReq.setSize(1);
         Page<StaffSearchResponseDto> staffPage = userServiceClient.searchStaffs(staffReq);
-        if (staffPage.isEmpty()) {
-            throw new RuntimeException("Staff not found or no branch assigned");
-        }
-        UUID branchId = staffPage.getContent().get(0).getBranchId();
-        if (branchId == null) {
-            throw new RuntimeException("Staff has no branch assigned");
-        }
-        return appointmentService.searchAppointmentsForStaff(branchId, req);
+        return staffPage.stream().filter(s -> staffEmail.equalsIgnoreCase(s.getEmail()))
+            .map(StaffSearchResponseDto::getBranchId).filter(java.util.Objects::nonNull).findFirst()
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN));
     }
 
 }

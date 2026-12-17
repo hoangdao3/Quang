@@ -103,7 +103,7 @@
               [class.active]="activeTab === 'edit'"
               (click)="setActiveTab('edit')">
               <i class="bi bi-pencil-square me-2"></i>
-              Edit Profile
+              Chỉnh sửa thông tin
             </button>
           </li>
           <li class="nav-item" role="presentation">
@@ -112,7 +112,7 @@
               [class.active]="activeTab === 'settings'"
               (click)="setActiveTab('settings')">
               <i class="bi bi-gear me-2"></i>
-              Settings
+              Cài đặt
             </button>
           </li>
           <li class="nav-item" role="presentation">
@@ -121,7 +121,7 @@
               [class.active]="activeTab === 'password'"
               (click)="setActiveTab('password')">
               <i class="bi bi-shield-lock me-2"></i>
-              Change Password
+              Đổi mật khẩu
             </button>
           </li>
         </ul>
@@ -209,25 +209,49 @@
           <!-- EDIT PROFILE TAB -->
           <div *ngIf="activeTab === 'edit'" class="tab-pane-content">
             <div class="section-header">
-              <h4 class="section-title">Edit Profile</h4>
+              <h4 class="section-title">Chỉnh sửa thông tin</h4>
             </div>
-            <p class="text-muted">Chức năng chỉnh sửa thông tin sẽ được cập nhật sau.</p>
+            <form *ngIf="staffProfile" #editForm="ngForm" (ngSubmit)="saveProfile(editForm)" class="row g-3">
+              <div class="col-md-6">
+                <label for="staff-name" class="form-label">Họ và tên</label>
+                <input id="staff-name" name="fullName" class="form-control" [(ngModel)]="editName" required maxlength="120" autocomplete="name">
+              </div>
+              <div class="col-md-6">
+                <label for="staff-phone" class="form-label">Số điện thoại</label>
+                <input id="staff-phone" name="phoneNumber" class="form-control" type="tel" [(ngModel)]="editPhone" pattern="([+]?[0-9]{8,15})?"
+                  autocomplete="tel" aria-describedby="staff-phone-format" #phone="ngModel">
+                <div id="staff-phone-format" *ngIf="phone.touched && phone.invalid" class="text-danger small">Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng dấu +.</div>
+              </div>
+              <div class="col-12">
+                <button class="btn btn-primary" [disabled]="editForm.invalid || !editName.trim() || savingProfile">
+                  {{ savingProfile ? 'Đang lưu…' : 'Lưu thay đổi' }}
+                </button>
+              </div>
+            </form>
           </div>
 
           <!-- SETTINGS TAB -->
           <div *ngIf="activeTab === 'settings'" class="tab-pane-content">
             <div class="section-header">
-              <h4 class="section-title">Settings</h4>
+              <h4 class="section-title">Cài đặt</h4>
             </div>
-            <p class="text-muted">Chức năng cài đặt sẽ được cập nhật sau.</p>
+            <form *ngIf="staffProfile" (ngSubmit)="saveSettings()">
+              <label for="staff-start-page" class="form-label">Trang mở sau khi đăng nhập</label>
+              <select id="staff-start-page" class="form-select mb-3" name="startPage" [(ngModel)]="startPage">
+                <option value="medical-records">Bệnh án</option>
+                <option value="dashboard">Bảng điều khiển</option>
+                <option value="inventory">Quản lý kho</option>
+              </select>
+              <button class="btn btn-primary" type="submit">Lưu cài đặt</button>
+            </form>
           </div>
 
           <!-- CHANGE PASSWORD TAB -->
           <div *ngIf="activeTab === 'password'" class="tab-pane-content">
             <div class="section-header">
-              <h4 class="section-title">Change Password</h4>
+              <h4 class="section-title">Đổi mật khẩu</h4>
             </div>
-            <p class="text-muted">Chức năng đổi mật khẩu sẽ được cập nhật sau.</p>
+            <app-change-password></app-change-password>
           </div>
 
         </div>

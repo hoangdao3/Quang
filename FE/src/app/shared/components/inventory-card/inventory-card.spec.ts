@@ -13,6 +13,7 @@ describe('InventoryCard', () => {
     .compileComponents();
 
     fixture = TestBed.createComponent(InventoryCard);
+    fixture.componentRef.setInput('item', { branchId: 'branch', productId: 'item', productName: 'Sample', quantity: 0 });
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

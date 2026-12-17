@@ -13,7 +13,7 @@ export const authGuard: CanActivateFn = (route, state) => {
   } else {
     // Chưa đăng nhập, điều hướng về trang login
     console.warn('Truy cập bị từ chối, yêu cầu đăng nhập!');
-    router.navigate(['/auth/login']); 
+    router.navigate(['/login']);
     return false; // Chặn truy cập
   }
 };

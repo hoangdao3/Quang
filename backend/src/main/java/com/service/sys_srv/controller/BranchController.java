@@ -17,6 +17,18 @@ import java.util.UUID;
 public class BranchController {
 
     private final BranchService branchService;
+    private final com.service.sys_srv.repository.BranchRepository branches;
+
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('admin')")
+    public com.clinic.api.PageResponse<Branch> page(@RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="10") int size, @RequestParam(defaultValue="") String q) {
+        String term = "%" + q.strip().toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return com.clinic.api.PageResponse.of(branches.findAll((root, query, cb) -> cb.or(
+                cb.like(cb.lower(root.get("branchName")), term, '\\'), cb.like(cb.lower(root.get("address")), term, '\\')),
+                org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100),
+                        org.springframework.data.domain.Sort.by("branchName", "id"))));
+    }
 
     @PostMapping
     @PreAuthorize("hasAuthority('admin')")

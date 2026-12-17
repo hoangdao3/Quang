@@ -10,6 +10,15 @@ import java.util.List;
 import java.util.UUID;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, UUID>, JpaSpecificationExecutor<Appointment> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select a from Appointment a where a.id = :id")
+    java.util.Optional<Appointment> findForPayment(@org.springframework.data.repository.query.Param("id") UUID id);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Appointment> findByIdAndBranchId(UUID id, UUID branchId);
+
+    @org.springframework.data.jpa.repository.Query("select m.appointmentId from MedicalRecord m where m.appointmentId in :ids")
+    java.util.Set<UUID> recordedIds(@org.springframework.data.repository.query.Param("ids") List<UUID> ids);
+
     List<Appointment> findByPatientId(UUID patientId);
     org.springframework.data.domain.Page<Appointment> findByPatientId(UUID patientId, org.springframework.data.domain.Pageable pageable);
     List<Appointment> findByDoctorId(UUID doctorId);

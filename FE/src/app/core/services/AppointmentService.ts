@@ -1,3 +1,4 @@
+import { TransferPayment } from './bank-transfer.service';
 import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
@@ -162,22 +163,8 @@ export class AppointmentService {
     return this.http.post(`${this.BASE_URL}/appointments`, payload);
   }
 
-  createPayment(appointmentId: string): Observable<string> { 
-    return this.http.post(
-      `${this.BASE_URL}/api/v1/payment/create-payment/${appointmentId}`,
-      {},
-      { responseType: 'text' }
-    );
-  }
-
-  confirmVnPayReturn(allParams: any): Observable<any> {
-    let params = new HttpParams();
-    for (const key in allParams) {
-      if (allParams.hasOwnProperty(key)) {
-        params = params.set(key, allParams[key]);
-      }
-    }
-    return this.http.get(`${this.BASE_URL}/api/v1/payment/vnpay-return`, { params });
+  createPayment(appointmentId: string): Observable<TransferPayment> {
+    return this.http.post<TransferPayment>(this.BASE_URL + '/api/v1/payment/appointments/' + appointmentId, {});
   }
 
   /**

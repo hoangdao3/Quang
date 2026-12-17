@@ -83,7 +83,7 @@
                 <option value="PENDING_BILLING">Chờ thanh toán</option>
                 <option value="PAID_SERVICE">Đã thanh toán</option>
                 <option value="COMPLETED">Hoàn thành</option>
-                <option value="PAID">Đã thanh toán</option>
+                <option value="CANCELED">Đã hủy</option>
               </select>
             </div>
 
@@ -105,6 +105,7 @@
     </div>
 
     <!-- Results Card -->
+    <div *ngIf="message" role="status" class="alert" [ngClass]="failed ? 'alert-danger' : 'alert-success'">{{ message }}</div>
     <div class="results-card">
       
       <!-- Loading State -->
@@ -197,6 +198,16 @@
               <!-- Actions -->
               <td class="actions-cell">
                 <div class="action-buttons">
+                  <ng-container *ngIf="a.status === 'PENDING' || a.status === 'CONFIRMED'">
+                    <span *ngIf="a.hasMedicalRecord">Đã có bệnh án</span>
+                    <span *ngIf="a.hasMedicalRecord == null">Cần cập nhật backend</span>
+                    <ng-container *ngIf="a.hasMedicalRecord === false">
+                      <button *ngIf="a.status === 'PENDING'" type="button" class="btn btn-sm btn-success text-nowrap"
+                        [disabled]="updating" (click)="changeStatus(a, 'CONFIRMED')">Xác nhận</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger text-nowrap"
+                        [disabled]="updating" (click)="changeStatus(a, 'CANCELED')">Hủy lịch</button>
+                    </ng-container>
+                  </ng-container>
                   
                   <!-- Xem bệnh án - PENDING_BILLING -->
                   <button 
@@ -219,7 +230,7 @@
 
                   <!-- No action available -->
                   <span 
-                    *ngIf="a.status !== 'PENDING_BILLING' && a.status !== 'PAID_SERVICE'" 
+                    *ngIf="a.status !== 'PENDING_BILLING' && a.status !== 'PAID_SERVICE' && a.status !== 'PENDING' && a.status !== 'CONFIRMED'"
                     class="no-action">
                     -
                   </span>

@@ -92,6 +92,22 @@ public class ExcelExportService {
                 }
             }
 
+            if (!report.topProducts().isEmpty()) {
+                Sheet products = workbook.createSheet("Top products");
+                products.setColumnWidth(0, 9000);
+                Row headings = products.createRow(0);
+                headings.createCell(0).setCellValue("Sản phẩm");
+                headings.createCell(1).setCellValue("Số lượng");
+                headings.createCell(2).setCellValue("Doanh thu");
+                int index = 1;
+                for (var product : report.topProducts()) {
+                    Row row = products.createRow(index++);
+                    row.createCell(0).setCellValue(product.productName());
+                    row.createCell(1).setCellValue(product.quantity());
+                    row.createCell(2).setCellValue(product.revenue().doubleValue());
+                    row.getCell(2).setCellStyle(numberStyle);
+                }
+            }
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             workbook.write(baos);
             return baos.toByteArray();

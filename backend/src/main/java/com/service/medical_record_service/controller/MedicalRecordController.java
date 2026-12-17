@@ -7,6 +7,9 @@ import com.service.medical_record_service.entity.Enum.BillType;
 import com.service.medical_record_service.dto.response.MedicalRecordDetailResponse;
 import com.service.medical_record_service.entity.MedicalRecord;
 import com.service.medical_record_service.exception.AppException;
+import com.service.medical_record_service.repository.MedicalRecordRepository;
+import com.service.appointment_service.entity.Enum.AppointmentStatus;
+import com.clinic.config.StaffBranch;
 import com.service.medical_record_service.service.MedicalRecordService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +26,21 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @PreAuthorize("isAuthenticated()")
 public class MedicalRecordController {
+    @GetMapping("/staff/dashboard")
+    @PreAuthorize("hasAuthority('staff')")
+    public StaffDashboard staffDashboard() {
+        var counts = medicalRecordRepository.countByStatusAtBranch(staffBranch.resolve(null));
+        long total = counts.stream().mapToLong(MedicalRecordRepository.RecordCount::getCount).sum();
+        long completed = counts.stream()
+                .filter(row -> row.getStatus() == AppointmentStatus.COMPLETED)
+                .mapToLong(MedicalRecordRepository.RecordCount::getCount).sum();
+        return new StaffDashboard(total, completed, total - completed);
+    }
+
+    public record StaffDashboard(long total, long completed, long pending) {}
+
+    private final MedicalRecordRepository medicalRecordRepository;
+    private final StaffBranch staffBranch;
     private final MedicalRecordService medicalRecordService;
     private final com.service.medical_record_service.client.client.UserServiceClient userServiceClient;
 

@@ -33,6 +33,7 @@ public class InventoryController {
     private final InventoryService inventoryService;
     private final ProductRepository productRepository;
     private final JwtService jwtService;
+    private final com.clinic.config.StaffBranch staffBranch;
 
     private boolean isAdmin() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -49,9 +50,15 @@ public class InventoryController {
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
-            return jwtService.extractBranchId(token);
+            return staffBranch.resolve(jwtService.extractBranchId(token));
         }
         return null;
+    }
+
+    @DeleteMapping("/branch/{branchId}/product/{productId}")
+    public ResponseEntity<Void> removeEmptyStock(@PathVariable UUID branchId, @PathVariable UUID productId) {
+        inventoryService.removeEmptyStock(branchId, productId);
+        return ResponseEntity.noContent().build();
     }
 
 
@@ -262,6 +269,14 @@ public class InventoryController {
 
         Sort sort = Sort.by(sortBy);
         sort = "DESC".equalsIgnoreCase(sortDir) ? sort.descending() : sort.ascending();
+
+        if (request.isIncludeUnstocked() && request.getMinQuantity() == null && request.getMaxQuantity() == null
+                && !Boolean.TRUE.equals(request.getLowStockOnly())) {
+            var catalog = inventoryService.catalog(effectiveBranchId, request.getProductName(),
+                    "quantity".equals(sortBy), page, size);
+            return ResponseEntity.ok(ApiResponse.<Page<InventoryResponseDto>>builder()
+                    .code(0).message("OK").result(catalog).build());
+        }
 
         List<UUID> filterProductIds2 = null;
         boolean hasNameFilter2 = request.getProductName() != null && !request.getProductName().isBlank();

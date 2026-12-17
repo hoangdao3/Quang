@@ -101,6 +101,16 @@ export class ProductService {
     );
   }
 
+  deleteProduct(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.BASE_URL}/${id}`, { headers: this.getAuthHeaders() });
+  }
+
+  removeEmptyStock(branchId: string, productId: string): Observable<void> {
+    return this.http.delete<void>(`${this.INVENTORY_URL}/${branchId}/product/${productId}`, {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
   /**
    * Cập nhật hình ảnh sản phẩm (POST)
    * Sử dụng FormData để gửi file vật lý (Multipart), khớp với Postman

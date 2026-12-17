@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -70,6 +71,14 @@ public class UserController {
     @GetMapping("/by-email")
     public ResponseEntity<UserDto> getUserByEmail(@RequestParam String email) {
         return ResponseEntity.ok(authService.getUserByEmail(email));
+    }
+
+    @PutMapping("/me")
+    @PreAuthorize("hasAnyAuthority('doctor', 'staff')")
+    public ResponseEntity<UserDto> updateMyProfile(
+            org.springframework.security.core.Authentication authentication,
+            @jakarta.validation.Valid @RequestBody com.service.sys_srv.dto.request.UpdateOwnProfileRequest request) {
+        return ResponseEntity.ok(authService.updateOwnProfile(authentication.getName(), request));
     }
 
     @PutMapping("/{id}")

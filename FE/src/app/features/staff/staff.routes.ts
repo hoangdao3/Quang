@@ -4,7 +4,6 @@ import { authGuard } from '../../core/guards/auth-guard';
 import { staffGuard } from '../../core/guards/staff.guard';
 import { Dashboard } from './dashboard/dashboard';
 import { MedicalRecord } from './medical-record/medical-record';
-import { PaymentReturn } from './payment-return/payment-return';
 import { StaffProfile } from './staff-profile/staff-profile';
 
 export const staffRoutes: Routes = [
@@ -13,6 +12,7 @@ export const staffRoutes: Routes = [
     component: StaffLayout,
     canActivate: [authGuard, staffGuard],
     children: [
+      { path: 'payments', loadComponent: () => import('../payments/payments').then(m => m.Payments), data: { manage: true } },
       {
         path: '',
         redirectTo: 'medical-records',
@@ -25,10 +25,6 @@ export const staffRoutes: Routes = [
       {
         path: 'medical-records',
         component: MedicalRecord
-      },
-      {
-        path: 'payment-return',
-        component: PaymentReturn
       },
       {
         path: 'profile',

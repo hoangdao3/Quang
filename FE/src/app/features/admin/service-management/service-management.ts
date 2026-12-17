@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ServiceService, ServiceDto, ServiceSearchRequest } from '../../../core/services/service.service';
 import { ServiceDetail } from '../../../shared/components/service-detail/service-detail';
+import { Pagination } from '../../../shared/components/pagination/pagination';
 
 @Component({
   selector: 'app-service-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, ServiceDetail], 
+  imports: [CommonModule, FormsModule, ServiceDetail, Pagination],
   templateUrl: './service-management.html',
   styleUrl: './service-management.scss',
 })
@@ -19,6 +20,7 @@ export class ServiceManagement implements OnInit {
   searchTerm = '';
   page = 0;
   size = 10;
+  totalElements = 0; totalPages = 0; private queryId = 0;
 
   // Quản lý trạng thái Popup
   showDetail = false;
@@ -33,25 +35,16 @@ export class ServiceManagement implements OnInit {
   }
 
   loadServices(): void {
+    const query = ++this.queryId;
     this.isLoading = true;
-    const request: ServiceSearchRequest = {
-      page: this.page,
-      size: this.size,
-      search: this.searchTerm.trim(),
-      sortBy: 'serviceName',
-      sortDir: 'asc'
-    };
-
-    this.serviceService.searchServices(request).subscribe({
-      next: (res: ServiceDto[]) => {
-        this.services = res || [];
+    this.serviceService.searchPage({page: this.page, size: this.size, search: this.searchTerm.trim(), sortBy: 'serviceName', sortDir: 'asc'}).subscribe({
+      next: result => {
+        if (query !== this.queryId) return;
+        this.services = result.content; this.totalElements = result.totalElements; this.totalPages = result.totalPages;
+        if (!this.services.length && this.page > 0) { this.page = Math.max(0, this.totalPages - 1); this.loadServices(); return; }
         this.isLoading = false;
       },
-      error: (err) => {
-        console.error('Lỗi khi tải danh sách dịch vụ:', err);
-        this.services = [];
-        this.isLoading = false;
-      }
+      error: () => { if (query === this.queryId) { this.services = []; this.totalElements = 0; this.isLoading = false; } }
     });
   }
 
@@ -112,7 +105,7 @@ export class ServiceManagement implements OnInit {
   }
 
   nextPage(): void {
-    if (this.services.length === this.size) {
+    if (this.page + 1 < this.totalPages) {
       this.page++;
       this.loadServices();
     }

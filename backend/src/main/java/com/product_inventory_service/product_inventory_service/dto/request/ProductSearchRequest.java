@@ -9,6 +9,7 @@ public class ProductSearchRequest {
     private String category;
 
     private String sort;
+    private boolean includeInactive;
 
     // Phân trang (Pagination)
     private int page = 0;

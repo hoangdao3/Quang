@@ -2,6 +2,7 @@ import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PageResult } from '../models/page-result';
 
 // ✅ MOVE INTERFACES HERE (from branches.ts)
 export interface Branch {
@@ -28,6 +29,10 @@ export class BranchService {
   /** 1. Lấy tất cả chi nhánh */
   getBranches(): Observable<Branch[]> {
     return this.http.get<Branch[]>(this.apiUrl);
+  }
+
+  getPage(page: number, size: number, q = '') {
+    return this.http.get<PageResult<Branch>>(this.apiUrl + '/page', { params: { page, size, q } });
   }
 
   /** 2. Lấy chi tiết một chi nhánh */

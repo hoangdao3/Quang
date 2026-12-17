@@ -1,6 +1,6 @@
-<div class="page-container">
+<div [class.page-container]="!embedded">
   <!-- HEADER giống ảnh -->
-  <div class="page-header mb-4" data-aos="fade-down">
+  <div *ngIf="!embedded" class="page-header mb-4" data-aos="fade-down">
     <div class="header-content">
       <div class="header-icon">
         <i class="bi bi-calendar-check-fill"></i>
@@ -19,7 +19,11 @@
       </div>
     </div>
 
-    <div *ngIf="!isLoading">
+    <div *ngIf="!isLoading && error" class="alert alert-warning" role="alert">
+      {{ error }} <button type="button" class="btn btn-link" (click)="reload()">Tải lại</button>
+    </div>
+    <p *ngIf="!isLoading && !error && !records.length" class="p-3 mb-0 text-muted">Chưa có bệnh án.</p>
+    <div *ngIf="!isLoading && records.length">
       <div>
         <div class="table-responsive">
           <table class="table table-hover align-middle">
@@ -41,9 +45,9 @@
                   <span class="fw-bold">{{ r.appointment.appointmentTime | date:'dd/MM/yyyy HH:mm' }}</span>
                 </td>
                 <td>
-                  <div class="fw-bold">{{ r.appointment.doctor.fullName }}</div>
+                  <div class="fw-bold">{{ r.appointment.doctor?.fullName || '—' }}</div>
                 </td>
-                <td>{{ r.appointment.branch.branchName }}</td>
+                <td>{{ r.appointment.branch?.branchName || '—' }}</td>
                 <td>
                   <span [ngSwitch]="r.appointment.status">
                     <span *ngSwitchCase="'CONFIRMED'" class="badge bg-success">Đã xác nhận</span>
@@ -69,7 +73,7 @@
           </table>
         </div>
        <!-- Pagination: luôn hiển thị kể cả chỉ có 1 trang -->
-        <nav class="mt-4 d-flex justify-content-center">
+        <nav *ngIf="totalPages > 1" class="mt-4 d-flex justify-content-center">
           <ul class="pagination">
             <li class="page-item" [class.disabled]="page === 0">
               <a class="page-link" href="#" (click)="goToPage(page - 1); $event.preventDefault()">Trước</a>
@@ -91,6 +95,7 @@
   <!-- Dialog xem chi tiết bệnh án -->
   <app-medical-record-detail-dialog
     [record]="selectedRecord"
+    [ownRecord]="true"
     [open]="isDialogOpen"
     (close)="closeDetailDialog()">
   </app-medical-record-detail-dialog>

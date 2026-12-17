@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ToastrService } from 'ngx-toastr';
 import { ProductService, Product, ProductSearchResponse } from '../../../core/services/product';
 // Đảm bảo đường dẫn import tới ProductDetail đúng với cấu trúc thư mục của bạn
 import { ProductDetail } from '../../../shared/components/product-detail/product-detail'; 
@@ -21,12 +22,13 @@ export class ProductManagement implements OnInit {
   totalPages = 0;
   totalElements = 0;
   searchTerm = '';
+  deleting = false;
 
   // Quản lý trạng thái Popup (Dùng chung cho cả Xem, Thêm và Sửa)
   showDetail = false;
   selectedProductId?: string;
 
-  constructor(private productService: ProductService) {}
+  constructor(private productService: ProductService, private toastr: ToastrService) {}
 
   ngOnInit(): void {
     this.loadProducts();
@@ -40,6 +42,7 @@ export class ProductManagement implements OnInit {
     const body: any = {
       page: this.page,
       size: this.size,
+      includeInactive: true,
     };
     
     if (this.searchTerm && this.searchTerm.trim() !== '') {
@@ -128,10 +131,18 @@ export class ProductManagement implements OnInit {
    * Xóa sản phẩm
    */
   deleteProduct(product: Product): void {
-    if (confirm(`Bạn có chắc chắn muốn xóa sản phẩm: ${product.productName}?`)) {
-      // Ở đây bạn có thể gọi thêm API deleteProduct(product.id) từ ProductService nếu cần
-      alert('Chức năng xóa sẽ được thực hiện tại đây');
-      // Sau khi xóa thành công: this.loadProducts();
-    }
+    if (this.deleting || product.active === false || !confirm(`Ngừng bán sản phẩm ${product.productName}?`)) return;
+    this.deleting = true;
+    this.productService.deleteProduct(product.id).subscribe({
+      next: () => {
+        this.deleting = false;
+        this.toastr.success('Đã ngừng bán sản phẩm.');
+        this.loadProducts();
+      },
+      error: () => {
+        this.deleting = false;
+        this.toastr.error('Không thể ngừng bán sản phẩm.');
+      },
+    });
   }
 }

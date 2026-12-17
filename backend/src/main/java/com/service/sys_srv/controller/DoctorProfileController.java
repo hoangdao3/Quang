@@ -49,6 +49,7 @@ public class DoctorProfileController {
     }
 
     @GetMapping("/me")
+    @PreAuthorize("hasAuthority('doctor')")
     public ResponseEntity<MyDoctorProfileResponse> getMyProfile(Authentication authentication) {
 
         String userEmail = authentication.getName();

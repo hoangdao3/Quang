@@ -11,6 +11,7 @@ import { InventoryItem } from '../../../core/services/inventory.service';
   styleUrl: './stock-update-modal.scss'
 })
 export class StockUpdateModal {
+  @Input() saving = false;
   @Input() item: InventoryItem | null = null;
   @Input() isVisible: boolean = false;
   @Output() close = new EventEmitter<void>();
@@ -24,7 +25,7 @@ export class StockUpdateModal {
   }
 
   onConfirm(): void {
-    if (this.quantityChange !== 0) {
+    if (!this.saving && this.quantityChange !== 0 && this.isValidQuantity) {
       this.confirm.emit(this.quantityChange);
       this.quantityChange = 0;
     }
@@ -40,7 +41,7 @@ export class StockUpdateModal {
   }
 
   get isValidQuantity(): boolean {
-    return this.newQuantity >= 0;
+    return Number.isInteger(this.quantityChange) && this.newQuantity >= 0;
   }
 
   get actionType(): string {

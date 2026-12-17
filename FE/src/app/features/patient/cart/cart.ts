@@ -6,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { CheckoutDialog } from '../../../shared/components/checkout-dialog/checkout-dialog';
 import * as AOS from 'aos';
 import { RouterModule } from '@angular/router';
+import { Pagination } from '../../../shared/components/pagination/pagination';
+import { boundPage } from '../../../core/models/page-result';
 @Component({
   selector: 'app-cart',
   standalone: true, 
@@ -14,12 +16,14 @@ import { RouterModule } from '@angular/router';
     RouterModule,
     CommonModule,
     FormsModule,
-    CheckoutDialog
+    CheckoutDialog, Pagination
   ],
   styleUrls: ['./cart.scss'],
 })
 export class CartComponent implements OnInit {
   cartItems: CartItem[] = [];
+  page = 0; size = 5;
+  get visibleItems() { return this.cartItems.slice(this.page * this.size, (this.page + 1) * this.size); }
   showCheckoutDialog = false;
 
   constructor(
@@ -31,6 +35,7 @@ export class CartComponent implements OnInit {
     AOS.init({ once: true });
     this.cartService.cart$.subscribe(items => {
       this.cartItems = items;
+      this.page = boundPage(this.page, items.length, this.size);
     });
   }
 

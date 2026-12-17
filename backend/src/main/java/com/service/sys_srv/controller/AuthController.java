@@ -49,5 +49,17 @@ public class AuthController {
         }
     }
 
+    @PutMapping("/password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> changePassword(@RequestBody com.service.sys_srv.dto.request.ChangePasswordRequest request,
+                                            org.springframework.security.core.Authentication authentication) {
+        try {
+            authService.changePassword(authentication.getName(), request.currentPassword(), request.newPassword());
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
+    }
+
 
 }

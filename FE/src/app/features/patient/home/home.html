@@ -649,6 +649,7 @@
                   type="text" 
                   class="form-control" 
                   name="name"
+                  aria-label="Họ và tên" maxlength="120"
                   placeholder="Your Name"
                   [(ngModel)]="contactData.name"
                   required>
@@ -658,6 +659,7 @@
                   type="email" 
                   class="form-control" 
                   name="email"
+                  aria-label="Email" maxlength="254" email
                   placeholder="Your Email"
                   [(ngModel)]="contactData.email"
                   required>
@@ -670,6 +672,7 @@
                 type="text" 
                 class="form-control" 
                 name="subject"
+                aria-label="Chủ đề" maxlength="200"
                 placeholder="Subject"
                 [(ngModel)]="contactData.subject"
                 required>
@@ -680,6 +683,7 @@
               <textarea 
                 class="form-control" 
                 name="message"
+                aria-label="Nội dung" maxlength="4000"
                 rows="6" 
                 placeholder="Message"
                 [(ngModel)]="contactData.message"

@@ -1,6 +1,5 @@
-import { Component, OnInit, AfterViewInit } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { MedicalRecordService, MedicalRecordListItem, MedicalRecordDetail } from '../../../core/services/medical-record.service';
-import { AuthService } from '../../../core/services/auth';
 import { DatePipe, CommonModule } from '@angular/common';
 import { MedicalRecordDetailDialog } from '../../../shared/components/medical-record-detail-dialog/medical-record-detail-dialog';
 import * as AOS from 'aos';
@@ -12,12 +11,14 @@ import * as AOS from 'aos';
   imports: [CommonModule, DatePipe, MedicalRecordDetailDialog]
 })
 export class MedicalRecords implements OnInit {
+  @Input() embedded = false;
+  error = '';
   records: MedicalRecordListItem[] = [];
   selectedRecord: MedicalRecordDetail | null = null;
   isDialogOpen = false;
   isLoading = false;
   page = 0;
-  size = 20; // Luôn để 5 bệnh án 1 trang
+  size = 20;
   totalPages = 1;
   totalElements = 0;
 
@@ -35,16 +36,20 @@ export class MedicalRecords implements OnInit {
 
   fetchRecords() {
     this.isLoading = true;
+    this.error = '';
     this.medicalRecordService.getMedicalRecordsOfCurrentPatient(this.page, this.size)
       .subscribe({
         next: res => {
-          console.log('API response:', res); // Kiểm tra dữ liệu trả về
           this.records = res.content;
           this.totalPages = res.totalPages;
           this.totalElements = res.totalElements;
           this.isLoading = false;
         },
-        error: () => { this.isLoading = false; }
+        error: () => {
+          this.records = [];
+          this.isLoading = false;
+          this.error = 'Không thể tải lịch sử khám.';
+        }
       });
   }
 
@@ -57,6 +62,7 @@ export class MedicalRecords implements OnInit {
 
   viewDetail(recordId: string) {
     this.isLoading = true;
+    this.error = '';
     // Tìm bản ghi trong danh sách để lấy appointmentTime
     const found = this.records.find(r => r.medicalRecordId === recordId);
     this.medicalRecordService.getMedicalRecordDetailById(recordId)
@@ -67,7 +73,10 @@ export class MedicalRecords implements OnInit {
           this.isDialogOpen = true;
           this.isLoading = false;
         },
-        error: () => { this.isLoading = false; }
+        error: () => {
+          this.isLoading = false;
+          this.error = 'Không thể tải chi tiết bệnh án.';
+        }
       });
   }
 

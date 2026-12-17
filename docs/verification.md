@@ -1,5 +1,18 @@
 # Kết quả kiểm tra sau migration
 
+## Hoàn thiện chức năng web ngày 17/12/2026
+
+- Build Angular production và đóng gói backend đều thành công. 46 test Angular qua trên Chrome Headless, gồm thao tác sửa hồ sơ nhân viên, lưu trang mở mặc định, đổi mật khẩu, xem lịch sử khám và ngừng bán sản phẩm.
+- 14 test Maven và 155 lần gọi HTTP trong smoke test qua trên bản sao PostgreSQL. Smoke test chạy các vai trò admin, nhân viên, bác sĩ và bệnh nhân, đồng thời kiểm tra nhắn tin qua WebSocket.
+- Đã xác minh giới hạn xóa tồn kho ở mức 0, sản phẩm ngừng bán bị chặn khi lập hóa đơn mới, bảng điều khiển nhân viên lấy dữ liệu của chi nhánh, và báo cáo bán hàng loại trừ vật tư tiêu hao của dịch vụ. Tin liên hệ được lưu để quản trị viên đọc trong ứng dụng.
+- Lệnh đóng gói trên máy kiểm thử là `mvn -f backend/pom.xml -Djava.version=21 package`. Luồng chuyển khoản sử dụng dữ liệu mẫu và xác nhận nội bộ.
+
+## Cập nhật ngày 17/12/2026
+
+Chủ giao dịch xem chi tiết và báo chuyển tiền. Nhân viên được phân công đối chiếu các khoản chờ xác nhận của chi nhánh qua `/staff/payments`. Bộ kiểm thử phân quyền bao gồm chủ giao dịch, người dùng khác, Admin, nhân viên đúng chi nhánh, sai chi nhánh và chưa có chi nhánh. Kiểm thử Angular dùng Chrome Headless để bấm mục **Đơn hàng của tôi** từ giỏ hàng và kiểm tra đường dẫn cùng danh sách đơn.
+
+Hướng dẫn: [chuyển khoản](bank-transfer.md), [phân trang](pagination.md). Phần dưới ghi lại kết quả migration trước đợt thay đổi này.
+
 Kiểm tra ngày 07/12/2026 trên Windows, PostgreSQL 17 với dữ liệu khôi phục từ `backup_db/init.sql`. Backend chạy bằng Java 21; Maven trên máy sử dụng JDK 25 để biên dịch target Java 21. Frontend dùng Node.js 22.
 
 ## Build và kiểm thử tự động

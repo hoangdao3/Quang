@@ -1,131 +1,62 @@
 <div class="admin-dashboard">
   <h2 class="page-title mb-4">Bảng điều khiển</h2>
-
-  <!-- Statistics Cards -->
-  <div class="row g-4 mb-4">
-    <div class="col-md-3">
-      <div class="stat-card stat-card-blue">
-        <div class="stat-icon">
-          <i class="bi bi-people"></i>
-        </div>
-        <div class="stat-content">
-          <h3 class="stat-number">{{ stats.doctors }}</h3>
-          <p class="stat-label">Bác sĩ</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="stat-card stat-card-red">
-        <div class="stat-icon">
-          <i class="bi bi-briefcase"></i>
-        </div>
-        <div class="stat-content">
-          <h3 class="stat-number">{{ stats.nurses }}</h3>
-          <p class="stat-label">Y tá</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="stat-card stat-card-orange">
-        <div class="stat-icon">
-          <i class="bi bi-person-wheelchair"></i>
-        </div>
-        <div class="stat-content">
-          <h3 class="stat-number">{{ stats.patients }}</h3>
-          <p class="stat-label">Bệnh nhân</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="stat-card stat-card-cyan">
-        <div class="stat-icon">
-          <i class="bi bi-person-plus"></i>
-        </div>
-        <div class="stat-content">
-          <h3 class="stat-number">{{ stats.pharmacists }}</h3>
-          <p class="stat-label">Dược sĩ</p>
-        </div>
-      </div>
-    </div>
+  <p *ngIf="loading" role="status">Đang tải số liệu…</p>
+  <div *ngIf="error" class="alert alert-warning" role="alert">
+    Không thể tải số liệu. <button type="button" class="btn btn-link" (click)="load()">Tải lại</button>
   </div>
 
-  <!-- Hospital Survey Section -->
-  <div class="survey-section">
-    <h3 class="section-title mb-4">Khảo sát bệnh viện</h3>
-
-    <div class="row g-4">
-      <!-- Income Cards -->
-      <div class="col-md-8">
-        <div class="income-cards mb-4">
-          <div class="row g-3">
-            <div class="col-md-6">
-              <div class="income-card">
-                <div class="income-amount">$ {{ income.today }}</div>
-                <div class="income-label">Thu nhập hôm nay</div>
-              </div>
-            </div>
-            <div class="col-md-6">
-              <div class="income-card">
-                <div class="income-amount">$ {{ income.week }}</div>
-                <div class="income-label">Thu nhập tuần này</div>
-              </div>
-            </div>
-            <div class="col-md-6">
-              <div class="income-card">
-                <div class="income-amount">$ {{ income.month }}</div>
-                <div class="income-label">Thu nhập tháng này</div>
-              </div>
-            </div>
-            <div class="col-md-6">
-              <div class="income-card">
-                <div class="income-amount">$ {{ income.year }}</div>
-                <div class="income-label">Thu nhập năm nay</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chart Placeholder -->
-        <div class="chart-container">
-          <div class="chart-header">
-            <h4 class="chart-title">Tăng trưởng</h4>
-            <div class="chart-actions">
-              <button class="btn-icon"><i class="bi bi-search"></i></button>
-              <button class="btn-icon"><i class="bi bi-circle"></i></button>
-              <button class="btn-icon"><i class="bi bi-square"></i></button>
-              <button class="btn-icon"><i class="bi bi-house"></i></button>
-              <button class="btn-icon"><i class="bi bi-list"></i></button>
-            </div>
-          </div>
-          <div class="chart-content">
-            <canvas id="growthChart" width="400" height="200"></canvas>
-            <div class="chart-legend">
-              <span class="legend-item">
-                <span class="legend-color" style="background-color: #3498db;"></span>
-                Tăng trưởng
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Additional Info -->
-      <div class="col-md-4">
-        <div class="info-card">
-          <h5 class="info-title">Thông tin bổ sung</h5>
-          <div class="info-content">
-            <p>Nội dung thông tin sẽ được thêm vào đây.</p>
+  <ng-container *ngIf="data as summary">
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3" *ngFor="let item of userMetrics">
+        <div class="stat-card">
+          <div class="stat-icon"><i class="bi" [ngClass]="item.icon"></i></div>
+          <div class="stat-content">
+            <h3 class="stat-number">{{ summary[item.key] | number }}</h3>
+            <p class="stat-label">{{ item.label }}</p>
           </div>
         </div>
       </div>
     </div>
-  </div>
+
+    <h3 class="section-title mb-3">Doanh thu đã thanh toán</h3>
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3" *ngFor="let item of incomeMetrics">
+        <div class="income-card">
+          <div class="income-amount">{{ summary[item.key] | number:'1.0-0' }} đ</div>
+          <div class="income-label">{{ item.label }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <section class="col-lg-6">
+        <div class="chart-container h-100">
+          <h4 class="chart-title mb-3">Doanh thu 7 ngày gần nhất</h4>
+          <div *ngFor="let point of summary.trend" class="mb-2">
+            <div class="d-flex justify-content-between small">
+              <span>{{ point.day | date:'dd/MM' }}</span><span>{{ point.revenue | number:'1.0-0' }} đ</span>
+            </div>
+            <div class="progress" aria-hidden="true" style="height: 6px">
+              <div class="progress-bar" [style.width.%]="100 * point.revenue / maximumRevenue"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="col-lg-6">
+        <div class="info-card h-100">
+          <h4 class="info-title">Sản phẩm có doanh thu cao nhất</h4>
+          <p *ngIf="!products.length" class="text-muted mb-0">Chưa có sản phẩm đã thanh toán.</p>
+          <div *ngIf="products.length" class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Doanh thu</th></tr></thead>
+              <tbody><tr *ngFor="let product of products">
+                <td>{{ product.productName }}</td><td>{{ product.quantity | number }}</td>
+                <td>{{ product.revenue | number:'1.0-0' }} đ</td>
+              </tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </ng-container>
 </div>
-
-
-
-
-
-
-
-

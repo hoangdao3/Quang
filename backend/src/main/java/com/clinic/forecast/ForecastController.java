@@ -14,10 +14,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ForecastController {
     private final JdbcTemplate jdbc;
+    private final com.clinic.config.StaffBranch staffBranch;
     public record BatchRequest(UUID branch_id, List<UUID> product_ids, Integer history_days) {}
 
     @GetMapping("/branch/{branchId}/products")
     public List<Map<String,Object>> branchProducts(@PathVariable UUID branchId) {
+        branchId = staffBranch.resolve(branchId);
         return jdbc.queryForList("SELECT p.id AS product_id, p.product_name, i.quantity FROM inventory i JOIN products p ON p.id=i.product_id WHERE i.branch_id=? ORDER BY p.product_name", branchId);
     }
 
@@ -26,14 +28,15 @@ public class ForecastController {
         if (request.product_ids() == null || request.product_ids().isEmpty() || request.product_ids().size() > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn từ 1 đến 100 sản phẩm.");
         Map<String,Object> result = new LinkedHashMap<>();
-        for (UUID id : request.product_ids()) result.put(id.toString(), estimate(request.branch_id(), id, request.history_days()));
+        UUID branchId = staffBranch.resolve(request.branch_id());
+        for (UUID id : request.product_ids()) result.put(id.toString(), estimate(branchId, id, request.history_days()));
         return result;
     }
 
     @GetMapping({"/medicine/{branchId}/{productId}", "/supply/{branchId}/{productId}"})
     public Object single(@PathVariable UUID branchId, @PathVariable UUID productId,
                          @RequestParam(defaultValue="730", name="history_days") Integer historyDays) {
-        var result = estimate(branchId, productId, historyDays);
+        var result = estimate(staffBranch.resolve(branchId), productId, historyDays);
         if (!Boolean.TRUE.equals(result.get("success")))
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, result.get("error").toString());
         return result.get("forecast");

@@ -15,8 +15,16 @@ public class DataInitializer implements CommandLineRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @Override
     public void run(String... args) throws Exception {
+        // Preserve account IDs and branch assignments from the previous release.
+        jdbc.update("""
+                update users set role = 'staff',
+                    is_active = case when email = 'manager@gmail.com' and branch_id is null then false else is_active end
+                where lower(role) = 'manager'
+                """);
         String adminEmail = "admin@gmail.com";
 
         // Chỉ tạo nếu tài khoản admin với email này chưa tồn tại

@@ -49,9 +49,11 @@ public class ChatServiceImpl implements ChatService {
   }
 
   @Override
-  public List<ChatMessageDto> getMessagesByRoom(Long roomId, int page, int size) {
-    return messageRepository.findByRoomIdOrderByCreatedAtAsc(roomId, PageRequest.of(page, size))
+  public List<ChatMessageDto> getMessagesByRoom(Long roomId, int page, int size, long before) {
+    var messages = messageRepository.findByRoomIdAndIdLessThanOrderByIdDesc(roomId, before, PageRequest.of(page, size))
         .stream().map(this::map).collect(Collectors.toList());
+    java.util.Collections.reverse(messages);
+    return messages;
   }
 
   private ChatMessageDto map(ChatMessage m) {

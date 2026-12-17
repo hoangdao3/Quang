@@ -85,6 +85,15 @@ public class PdfExportService {
                 document.add(branchTable);
             }
 
+            if (!report.topProducts().isEmpty()) {
+                PdfPTable table = new PdfPTable(2);
+                table.setWidthPercentage(100);
+                addTableHeader(table, "Sản phẩm bán chạy", "Doanh thu");
+                for (var product : report.topProducts()) {
+                    addMetricRow(table, product.productName() + " (" + product.quantity() + ")", formatCurrency(product.revenue()));
+                }
+                document.add(table);
+            }
             document.close();
             return baos.toByteArray();
 

@@ -7,8 +7,20 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
+import com.product_inventory_service.product_inventory_service.dto.response.InventoryResponseDto;
+import org.springframework.data.jpa.repository.Query;
 
 public interface InventoryRepository extends JpaRepository<Inventory, InventoryId> {
+    @Query(value = """
+        select new com.product_inventory_service.product_inventory_service.dto.response.InventoryResponseDto(
+            coalesce(i.id.branchId, :branchId), p.id, p.productName, p.imageUrl, coalesce(i.quantity, 0))
+        from Product p left join Inventory i on i.id.productId = p.id and i.id.branchId = :branchId
+        where lower(p.productName) like lower(concat('%', :name, '%'))
+        order by case when :byQuantity = true then coalesce(i.quantity, 0) end asc,
+                 i.lastUpdatedAt desc nulls last, p.productName, p.id
+        """, countQuery = "select count(p) from Product p where lower(p.productName) like lower(concat('%', :name, '%'))")
+    Page<InventoryResponseDto> catalog(UUID branchId, String name, boolean byQuantity, Pageable pageable);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select i from Inventory i where i.id = :id")
     java.util.Optional<Inventory> findForUpdate(@org.springframework.data.repository.query.Param("id") InventoryId id);

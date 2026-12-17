@@ -21,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -40,6 +41,10 @@ public class ProductService {
 
     public Product getProductById(UUID id) {
         return productRepository.findById(id).orElseThrow(() -> new AppException(ERROR_CODE.PRODUCT_NOT_FOUND));
+    }
+
+    public Optional<Product> findAvailableProduct(UUID id) {
+        return productRepository.findById(id).filter(Product::isActive);
     }
 
     public Product updateProduct(UUID id, Product productDetails) {
@@ -82,7 +87,7 @@ public class ProductService {
                 .collect(Collectors.toList());
     }
 
-    public Page<ProductSearchResponseDto> searchProducts(ProductSearchRequest request) {
+    public Page<ProductSearchResponseDto> searchProducts(ProductSearchRequest request, boolean includeInactive) {
 
         // --- 1. XỬ LÝ SẮP XẾP (SORTING) ---
         Sort sort;
@@ -99,7 +104,8 @@ public class ProductService {
 
         // --- 3. TẠO ĐỐI TƯỢNG LỌC (SPECIFICATION) ---
         // Bắt đầu với một Specification "trống" (luôn đúng)
-        Specification<Product> spec = (root, query, cb) -> cb.conjunction();
+        Specification<Product> spec = (root, query, cb) -> includeInactive
+                ? cb.conjunction() : cb.isTrue(root.get("isActive"));
 
         // Lọc theo tên (search) nếu có
         if (StringUtils.hasText(request.getSearch())) {

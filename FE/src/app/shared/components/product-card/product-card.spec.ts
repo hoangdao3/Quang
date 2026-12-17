@@ -13,6 +13,7 @@ describe('ProductCard', () => {
     .compileComponents();
 
     fixture = TestBed.createComponent(ProductCard);
+    fixture.componentRef.setInput('product', { id: 'item', productName: 'Sample', description: '', price: 1000 });
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
