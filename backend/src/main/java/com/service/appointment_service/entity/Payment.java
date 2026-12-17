@@ -18,7 +18,7 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @OneToOne
+    @ManyToOne
     @JoinColumn(name = "appointment_id", referencedColumnName = "id", nullable = true)
     private Appointment appointment;
 
@@ -39,6 +39,12 @@ public class Payment {
 
     @Column(name = "bill_id")
     private java.util.UUID billId;
+
+    private UUID ownerId;
+    private UUID relatedAppointmentId;
+    private String purpose;
+    private Instant submittedAt;
+    private UUID confirmedBy;
 
     @Column(name = "paid_at")
     private java.time.Instant paidAt;

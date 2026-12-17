@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 public record TopProductDto(
         String productName,
-        Integer quantity,
+        long quantity,
         BigDecimal revenue,
         Double percentageOfTotal
 ) {}

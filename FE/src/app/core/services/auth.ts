@@ -268,6 +268,18 @@ export class AuthService {
     );
   }
 
+  updateDoctorProfile(data: { fullName: string; phoneNumber: string; specialty: string; degree: string }) {
+    return this.http.put<void>(`${this.apiUrl}/doctor-profiles/me`, data);
+  }
+
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.http.put<void>(`${this.apiUrl}/auth/password`, { currentPassword, newPassword });
+  }
+
+  updateOwnProfile(fullName: string, phoneNumber: string) {
+    return this.http.put<UserDto>(`${this.apiUrl}/users/me`, { fullName, phoneNumber });
+  }
+
   // ===== UPDATE PATIENT PROFILE =====
   updatePatientProfile(data: UpdatePatientProfileDto): Observable<PatientProfileDto> {
     return this.http.put<PatientProfileDto>(`${this.apiUrl}/patient-profiles/me`, data).pipe(
@@ -353,12 +365,14 @@ export class AuthService {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_ID_KEY);
     this.cachedRole = null;
-    this.router.navigate(['/']);
+    this.router.navigate(['/login']);
   }
 
   // ===== IS AUTHENTICATED =====
   isAuthenticated(): boolean {
-    return this.getTokenSilent() !== null;
+    const token = this.getTokenSilent();
+    const payload = token ? this.decodeToken(token) : null;
+    return !!payload && typeof payload.exp === 'number' && payload.exp * 1000 > Date.now();
   }
 
   // ===== TOKEN MANAGEMENT =====
@@ -380,6 +394,16 @@ export class AuthService {
 
   getUserId(): string | null {
     return localStorage.getItem(this.USER_ID_KEY);
+  }
+
+  getStaffStartPage(): string {
+    const page = localStorage.getItem(`staff-start-page:${this.getUserId()}`);
+    return page === 'dashboard' || page === 'inventory' ? page : 'medical-records';
+  }
+
+  setStaffStartPage(page: string): void {
+    const userId = this.getUserId();
+    if (userId) localStorage.setItem(`staff-start-page:${userId}`, page);
   }
 
   // ===== DECODE TOKEN =====

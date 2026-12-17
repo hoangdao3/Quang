@@ -1,10 +1,11 @@
 import { Component, OnInit, OnDestroy, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
 import { Product, ProductService, ProductSearchResponse } from '../../../core/services/product';
 import { ToastrService } from 'ngx-toastr';
-import { RouterLink, Router } from '@angular/router';
-import { ProductCard } from '../../../shared/components/product-card/product-card';
+import { Router } from '@angular/router';
 import { Testimonial, ALL_TESTIMONIALS } from '../../../core/data/testimonials.data';
 import { AuthService } from '../../../core/services/auth';
 import { CartService } from '../../../core/services/cartService';
@@ -32,7 +33,7 @@ interface FaqItem {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, ProductCard, FormsModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -121,7 +122,8 @@ export class Home implements OnInit, OnDestroy {
     private toastr: ToastrService,
     private authService: AuthService,
     private router: Router,
-    private cartService: CartService
+    private cartService: CartService,
+    private http: HttpClient,
   ) {}
 
   ngOnInit(): void {
@@ -267,32 +269,29 @@ export class Home implements OnInit, OnDestroy {
   }
 
   // ===== CONTACT FORM METHODS =====
-  onSubmitContact(form: any): void {
-    if (!form.valid) {
-      this.toastr.error('Vui lòng điền đầy đủ thông tin!', 'Lỗi');
+  onSubmitContact(form: NgForm): void {
+    if (this.isSubmittingContact) return;
+    const contact = {
+      name: this.contactData.name.trim(), email: this.contactData.email.trim(),
+      subject: this.contactData.subject.trim(), message: this.contactData.message.trim(),
+    };
+    if (!form.valid || Object.values(contact).some(value => !value)) {
+      this.toastr.error('Vui lòng điền đầy đủ thông tin liên hệ hợp lệ.');
       return;
     }
 
     this.isSubmittingContact = true;
-    console.log('📧 Sending contact message:', this.contactData);
-    
-    setTimeout(() => {
-      this.toastr.success('Tin nhắn của bạn đã được gửi thành công!', 'Thành công', {
-        timeOut: 3000,
-        progressBar: true,
-        closeButton: true
-      });
-
-      this.contactData = {
-        name: '',
-        email: '',
-        subject: '',
-        message: ''
-      };
-      form.resetForm();
-
-      this.isSubmittingContact = false;
-    }, 2000);
+    this.http.post<void>(`${environment.apiUrl}/contact-messages`, contact).subscribe({
+      next: () => {
+        this.isSubmittingContact = false;
+        form.resetForm({ name: '', email: '', subject: '', message: '' });
+        this.toastr.success('Phòng khám đã nhận được tin nhắn của bạn.');
+      },
+      error: () => {
+        this.isSubmittingContact = false;
+        this.toastr.error('Không thể gửi tin nhắn. Vui lòng thử lại.');
+      },
+    });
   }
 
   // ===== FAQ METHODS =====

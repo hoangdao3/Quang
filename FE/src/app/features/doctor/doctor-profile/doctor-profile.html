@@ -97,15 +97,6 @@
           <li class="nav-item" role="presentation">
             <button 
               class="nav-link"
-              [class.active]="activeTab === 'settings'"
-              (click)="setActiveTab('settings')">
-              <i class="bi bi-gear me-2"></i>
-              Settings
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button 
-              class="nav-link"
               [class.active]="activeTab === 'password'"
               (click)="setActiveTab('password')">
               <i class="bi bi-shield-lock me-2"></i>
@@ -201,21 +192,35 @@
             <div class="section-header">
               <h4 class="section-title">Edit Profile</h4>
             </div>
-            <p class="text-muted">Chức năng chỉnh sửa thông tin sẽ được cập nhật sau.</p>
-          </div>
-
-          <div *ngIf="activeTab === 'settings'" class="tab-pane-content">
-            <div class="section-header">
-              <h4 class="section-title">Settings</h4>
-            </div>
-            <p class="text-muted">Chức năng cài đặt sẽ được cập nhật sau.</p>
+            <form #profile="ngForm" (ngSubmit)="saveProfile()" class="row g-3">
+              <div class="col-md-6"><label class="form-label" for="doctor-name">Họ và tên</label>
+                <input id="doctor-name" class="form-control" name="fullName" [(ngModel)]="profileForm.fullName" required minlength="2" maxlength="120"></div>
+              <div class="col-md-6"><label class="form-label" for="doctor-phone">Số điện thoại</label>
+                <input id="doctor-phone" class="form-control" name="phoneNumber" [(ngModel)]="profileForm.phoneNumber" pattern="[0-9+() .-]{8,20}" maxlength="20"></div>
+              <div class="col-md-6"><label class="form-label" for="doctor-specialty">Chuyên khoa</label>
+                <input id="doctor-specialty" class="form-control" name="specialty" [(ngModel)]="profileForm.specialty" required maxlength="100"></div>
+              <div class="col-md-6"><label class="form-label" for="doctor-degree">Bằng cấp</label>
+                <input id="doctor-degree" class="form-control" name="degree" [(ngModel)]="profileForm.degree" required maxlength="100"></div>
+              <div class="col-12"><small class="text-muted">Để đổi email, vui lòng liên hệ quản trị viên.</small></div>
+              <div class="col-12"><button class="btn btn-primary" [disabled]="profile.invalid || isSavingProfile">
+                {{ isSavingProfile ? 'Đang lưu…' : 'Lưu hồ sơ' }}</button></div>
+            </form>
           </div>
 
           <div *ngIf="activeTab === 'password'" class="tab-pane-content">
             <div class="section-header">
-              <h4 class="section-title">Change Password</h4>
+              <h4 class="section-title">Đổi mật khẩu</h4>
             </div>
-            <p class="text-muted">Chức năng đổi mật khẩu sẽ được cập nhật sau.</p>
+            <form #passwordForm="ngForm" (ngSubmit)="changePassword()" class="row g-3">
+              <div class="col-12"><label class="form-label" for="current-password">Mật khẩu hiện tại</label>
+                <input id="current-password" class="form-control" type="password" name="currentPassword" [(ngModel)]="currentPassword" required autocomplete="current-password"></div>
+              <div class="col-md-6"><label class="form-label" for="new-password">Mật khẩu mới</label>
+                <input id="new-password" class="form-control" type="password" name="newPassword" [(ngModel)]="newPassword" required minlength="8" autocomplete="new-password"></div>
+              <div class="col-md-6"><label class="form-label" for="confirm-password">Nhập lại mật khẩu mới</label>
+                <input id="confirm-password" class="form-control" type="password" name="confirmPassword" [(ngModel)]="confirmPassword" required minlength="8" autocomplete="new-password"></div>
+              <div class="col-12"><button class="btn btn-primary" [disabled]="passwordForm.invalid || newPassword !== confirmPassword || isChangingPassword">
+                {{ isChangingPassword ? 'Đang cập nhật…' : 'Đổi mật khẩu' }}</button></div>
+            </form>
           </div>
 
         </div>

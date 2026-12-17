@@ -6,7 +6,7 @@ import { authGuard } from '../../core/guards/auth-guard';
 
 export const PATIENT_ROUTES: Routes = [
   {
-    path: '',
+    path: 'home',
     component: Home,
   },
   {
@@ -26,6 +26,11 @@ export const PATIENT_ROUTES: Routes = [
         (m) => m.MyAppointmentsComponent
       ),
     canActivate: [authGuard],
+  },
+  {
+    path: 'my-orders',
+    loadComponent: () => import('./my-orders/my-orders').then(m => m.MyOrders),
+    title: 'Đơn hàng của tôi'
   },
   {
     path: 'cart',

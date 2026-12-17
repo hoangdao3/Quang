@@ -1,14 +1,12 @@
 server:
-  port: ${PORT:8088}
+  port: ${PORT:8089}
 spring:
-  config:
-    import: optional:file:./.local/vnpay.properties,optional:file:../.local/vnpay.properties
   application:
     name: clinic
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5436/do_an}
     username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:clinic_local}
+    password: ${DB_PASSWORD:1}
   jpa:
     hibernate:
       ddl-auto: update
@@ -34,17 +32,16 @@ app:
   frontend-url: ${FRONTEND_URL:http://localhost:4200}
   upload-directory: ${UPLOAD_DIRECTORY:./uploads}
   mail-enabled: ${MAIL_ENABLED:false}
+  payment:
+    stk: ${PAYMENT_STK:0000000000}
+    bank: ${PAYMENT_BANK:Ngân hàng mẫu}
+    qr-image: ${PAYMENT_QR_IMAGE:/assets/images/payment-qr-demo.svg}
+    demo: ${PAYMENT_DEMO:true}
   branch:
     central-warehouse-id: ${CENTRAL_WAREHOUSE_ID:649847b6-3def-4a78-bbe1-f480b4bbbfaf}
 inventory:
   warning:
     threshold: 20
-vnpay:
-  tmnCode: ${VNPAY_TMN_CODE:}
-  hashSecret: ${VNPAY_HASH_SECRET:}
-  url: ${VNPAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
-  returnUrl: ${VNPAY_RETURN_URL:http://localhost:4200/payment-return}
-  ipnUrl: ${VNPAY_IPN_URL:http://localhost:8088/api/v1/payment/vnpay-ipn}
 management:
   health:
     mail:

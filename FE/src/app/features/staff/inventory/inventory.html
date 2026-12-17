@@ -130,13 +130,11 @@
     <div class="row g-3">
       <div 
         class="col-xl-3 col-lg-4 col-md-6 col-6"
-        *ngFor="let item of inventoryItems"
-        data-aos="fade-up">
+        *ngFor="let item of inventoryItems">
         <app-inventory-card
           [item]="item"
           (viewDetail)="onViewDetail($event)"
-          (stockUpdate)="onStockUpdate($event)"
-          (delete)="onDelete($event)">
+          (stockUpdate)="onStockUpdate($event)">
         </app-inventory-card>
       </div>
     </div>
@@ -215,7 +213,22 @@
 
   </div>
 </div>
+<div *ngIf="detail as item" class="modal d-block bg-dark bg-opacity-50" role="dialog" aria-modal="true"
+     aria-label="Chi tiết tồn kho" (click)="detail = null">
+  <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+    <div class="modal-content p-4">
+      <div class="d-flex justify-content-between gap-3">
+        <h5>{{ item.productName }}</h5>
+        <button class="btn-close" aria-label="Đóng" (click)="detail = null"></button>
+      </div>
+      <p class="text-muted small">Mã sản phẩm {{ item.productId }}</p>
+      <p>Tồn kho hiện tại <strong>{{ item.quantity }}</strong></p>
+      <button class="btn btn-primary" (click)="detail = null; onStockUpdate(item)">Nhập / xuất kho</button>
+    </div>
+  </div>
+</div>
 <app-stock-update-modal
+  [saving]="saving"
   [item]="selectedItem"
   [isVisible]="showStockModal"
   (close)="onCloseModal()"

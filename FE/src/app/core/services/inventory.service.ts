@@ -12,6 +12,7 @@ export interface InventoryItem {
 }
 
 export interface InventorySearchRequest {
+  includeUnstocked?: boolean;
   productName?: string;
   page?: number;
   size?: number;

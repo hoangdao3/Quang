@@ -76,13 +76,13 @@ public class ChatRoomService {
     ChatParticipant p1 = new ChatParticipant();
     p1.setRoomId(room.getId());
     p1.setUserId(userA);
-    p1.setRole("PATIENT");
+    p1.setRole(userRepository.findById(UUID.fromString(userA)).orElseThrow().getRole().name().toUpperCase());
     participantRepository.save(p1);
 
     ChatParticipant p2 = new ChatParticipant();
     p2.setRoomId(room.getId());
     p2.setUserId(userB);
-    p2.setRole("DOCTOR");
+    p2.setRole(userRepository.findById(UUID.fromString(userB)).orElseThrow().getRole().name().toUpperCase());
     participantRepository.save(p2);
 
     // Load participants before returning

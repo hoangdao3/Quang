@@ -4,3 +4,7 @@
 </div> -->
 
 <router-outlet></router-outlet>
+<ng-container *ngIf="auth.isAuthenticated() && !router.url.startsWith('/login')">
+  <app-chat-bubble [userRole]="(auth.getUserRole() || '').toUpperCase()"></app-chat-bubble>
+  <a routerLink="/payments" class="btn btn-light shadow-sm" style="position:fixed;bottom:24px;left:20px;z-index:1000;border:1px solid #dce5ef"><i class="bi bi-wallet2 me-2"></i>Thanh toán của tôi</a>
+</ng-container>

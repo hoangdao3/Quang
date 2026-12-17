@@ -84,6 +84,7 @@
         "test": {
           "builder": "@angular/build:karma",
           "options": {
+            "main": "src/test-setup.ts",
             "polyfills": [
               "zone.js",
               "zone.js/testing"

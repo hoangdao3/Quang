@@ -18,7 +18,7 @@
       <!-- Product Info -->
       <div class="product-info-card mb-3">
         <img 
-          [src]="item.imageUrl || 'assets/images/default-product.png'" 
+          *ngIf="item.imageUrl" [src]="item.imageUrl" (error)="$event.target.hidden = true"
           [alt]="item.productName"
           class="product-thumbnail">
         <div class="product-details">
@@ -116,7 +116,7 @@
         <!-- Warning -->
         <div class="alert alert-warning mt-3 mb-0" *ngIf="!isValidQuantity">
           <i class="bi bi-exclamation-triangle me-2"></i>
-          Số lượng không thể âm!
+          Vui lòng nhập số nguyên và không xuất quá số lượng tồn kho.
         </div>
 
         <div class="alert alert-danger mt-3 mb-0" *ngIf="newQuantity === 0 && quantityChange < 0">
@@ -142,7 +142,7 @@
         [class.btn-success]="quantityChange > 0"
         [class.btn-danger]="quantityChange < 0"
         [class.btn-secondary]="quantityChange === 0"
-        [disabled]="quantityChange === 0 || !isValidQuantity"
+        [disabled]="saving || quantityChange === 0 || !isValidQuantity"
         (click)="onConfirm()">
         <i class="bi bi-check-circle me-2"></i>
         Xác nhận {{ actionType }}

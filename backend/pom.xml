@@ -4,14 +4,17 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.6</version>
+    <version>3.5.16</version>
     <relativePath/>
   </parent>
   <groupId>com.clinic</groupId>
   <artifactId>clinic</artifactId>
   <version>1.0.0</version>
   <name>Clinic Monolith</name>
-  <properties><java.version>21</java.version></properties>
+  <properties>
+    <java.version>27</java.version>
+    <lombok.version>1.18.48</lombok.version>
+  </properties>
   <dependencies>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>

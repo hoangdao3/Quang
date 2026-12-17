@@ -18,7 +18,12 @@ public class ProductInventoryClient extends LocalModuleAdapter {
   @Autowired @Lazy private com.product_inventory_service.product_inventory_service.service.InventoryService inventory;
 
   public ProductDto getProductById(UUID id) { return map(products.getProductById(id), ProductDto.class); }
+
+  public Optional<ProductDto> findAvailableProduct(UUID id) {
+    return products.findAvailableProduct(id).map(product -> map(product, ProductDto.class));
+  }
   public void deductStock(DeductStockRequest request) { inventory.deductStock(map(request, com.product_inventory_service.product_inventory_service.dto.request.DeductStockRequest.class)); }
+  @Transactional(readOnly = true, noRollbackFor = com.product_inventory_service.product_inventory_service.exception.AppException.class)
   public ApiResponse<InventoryResponseDto> getInventoryByBranchAndProduct(UUID branchId, UUID productId) {
     var stock = inventory.getInventoryByBranchAndProduct(branchId, productId);
     var product = products.getProductById(productId);

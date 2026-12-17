@@ -56,8 +56,8 @@ public class AppointmentService {
   private final UserServiceClient userServiceClient;
   private final ProductInventoryClient productInventoryClient;
   private final EmailService emailService;
+  private final com.service.appointment_service.repository.PaymentRepository paymentRepository;
   private final ProtocolTrackingRepository protocolTrackingRepository;
-  private final PaymentService paymentService;
   private final ServiceClient serviceClient;
 
   // ko thanh toán
@@ -171,6 +171,10 @@ public class AppointmentService {
   // Confirm lịch
   @Transactional
   public AppointmentResponseDto updateAppointmentStatus(UUID appointmentId, String newStatusStr) {
+    if ("PAID_SERVICE".equalsIgnoreCase(newStatusStr)) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+          "Trạng thái đã thanh toán chỉ được cập nhật qua xác nhận chuyển khoản.");
+    }
     Appointment appointment = appointmentRepository.findById(appointmentId)
         .orElseThrow(() -> new AppException(ERROR_CODE.APPOINTMENT_NOT_FOUND));
     try {
@@ -283,8 +287,14 @@ public class AppointmentService {
 
   @Transactional
   public AppointmentResponseDto cancelAppointment(UUID appointmentId, UUID patientId) {
-    Appointment appointment = appointmentRepository.findById(appointmentId)
+    Appointment appointment = appointmentRepository.findForPayment(appointmentId)
         .orElseThrow(() -> new AppException(ERROR_CODE.APPOINTMENT_NOT_FOUND));
+
+    if (paymentRepository.findByOrderId("BANK-APPOINTMENT-" + appointmentId)
+        .filter(p -> "AWAITING_CONFIRMATION".equals(p.getStatus())).isPresent()) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+          "Lịch hẹn đang chờ xác nhận chuyển khoản. Vui lòng liên hệ phòng khám trước khi hủy.");
+    }
 
     if (!appointment.getPatientId().equals(patientId)) {
       throw new AppException(ERROR_CODE.UNAUTHORIZED);
@@ -439,6 +449,10 @@ public class AppointmentService {
 
   @Transactional
   public void updateAppointmentStatusFromInternal(UUID appointmentId, String newStatusStr) {
+    if ("PAID_SERVICE".equalsIgnoreCase(newStatusStr)) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+          "Trạng thái đã thanh toán chỉ được cập nhật qua xác nhận chuyển khoản.");
+    }
     Appointment appointment = appointmentRepository.findById(appointmentId)
         .orElseThrow(() -> new AppException(ERROR_CODE.APPOINTMENT_NOT_FOUND));
 
@@ -536,7 +550,30 @@ public class AppointmentService {
     return resultPage.map(this::mapToResponseDto);
   }
 
-  public Page<AppointmentResponseDto> searchAppointmentsForStaff(
+  public record StaffAppointment(@com.fasterxml.jackson.annotation.JsonUnwrapped AppointmentResponseDto appointment,
+                                 boolean hasMedicalRecord) {}
+
+  @Transactional
+  public void changeStaffStatus(UUID branchId, UUID id, String target) {
+    Appointment appointment = appointmentRepository.findByIdAndBranchId(id, branchId)
+        .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND));
+    AppointmentStatus current = appointment.getStatus();
+    boolean confirm = "CONFIRMED".equals(target) && current == AppointmentStatus.PENDING;
+    boolean cancel = "CANCELED".equals(target)
+        && (current == AppointmentStatus.PENDING || current == AppointmentStatus.CONFIRMED);
+    if ((!confirm && !cancel) || !appointmentRepository.recordedIds(List.of(id)).isEmpty()) {
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT);
+    }
+    if (cancel) {
+      cancelAppointment(id, appointment.getPatientId());
+    } else {
+      appointment.setStatus(AppointmentStatus.CONFIRMED);
+      appointmentRepository.save(appointment);
+    }
+  }
+
+  public Page<StaffAppointment> searchAppointmentsForStaff(
       UUID branchId,
       StaffAppointmentSearchRequest req
   ) {
@@ -603,7 +640,9 @@ public class AppointmentService {
     };
 
     Page<Appointment> resultPage = appointmentRepository.findAll(spec, pageable);
-    return resultPage.map(this::mapToResponseDto);
+    if (resultPage.isEmpty()) return new org.springframework.data.domain.PageImpl<>(List.of(), pageable, resultPage.getTotalElements());
+    var recorded = appointmentRepository.recordedIds(resultPage.stream().map(Appointment::getId).toList());
+    return resultPage.map(a -> new StaffAppointment(mapToResponseDto(a), recorded.contains(a.getId())));
   }
 
 }

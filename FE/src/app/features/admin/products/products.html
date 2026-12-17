@@ -11,6 +11,9 @@
     </div>
   </div>
 
+  <app-product-detail [visible]="!!selectedProductId" [productId]="selectedProductId"
+    (closed)="selectedProductId = undefined" (updated)="loadProducts()"></app-product-detail>
+
   <!-- Dropdown chọn chi nhánh -->
   <div class="branch-select-wrapper mb-4">
     <label for="branchSelect" class="form-label">Chi nhánh</label>
@@ -47,10 +50,11 @@
                 <span class="badge bg-info">{{ p.quantity }}</span>
               </td>
               <td class="col-actions">
-                <button class="btn-action view" title="Xem chi tiết">
+                <button class="btn-action view" title="Xem chi tiết" (click)="selectedProductId = p.productId">
                   <i class="bi bi-eye"></i> Xem
                 </button>
-                <button class="btn-action delete" (click)="deleteProduct(p.productId)" title="Xóa">
+                <button class="btn-action delete" (click)="deleteProduct(p.productId)" [disabled]="deleting || p.quantity !== 0"
+                  [title]="p.quantity === 0 ? 'Xóa khỏi kho' : 'Chỉ xóa khi tồn kho bằng 0'">
                   <i class="bi bi-trash"></i> Xóa
                 </button>
               </td>

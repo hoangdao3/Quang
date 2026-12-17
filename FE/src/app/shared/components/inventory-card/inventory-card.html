@@ -9,12 +9,14 @@
   <!-- Ảnh sản phẩm -->
   <div class="card-img-top-wrapper">
     <img
-      [src]="displayImage"
+      *ngIf="item.imageUrl && !imageFailed; else placeholder"
+      [src]="item.imageUrl"
       [alt]="item.productName"
       class="card-img-top"
       loading="lazy"
-      (error)="onImageError($event)"
+      (error)="imageFailed = true"
     />
+    <ng-template #placeholder><i class="bi bi-box-seam fs-1 text-muted" aria-hidden="true"></i></ng-template>
   </div>
 
   <!-- Nội dung -->
@@ -42,7 +44,7 @@
         (click)="onStockUpdate()"
         title="Nhập/Xuất kho">
         <i class="bi bi-box-arrow-in-down me-1"></i>
-        Nhập kho
+        Nhập / xuất
       </button>
       <button 
         class="btn btn-outline-info btn-sm"

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const base = process.env.API_URL || 'http://localhost:8088';
+const base = process.env.API_URL || 'http://localhost:8089';
 const runId = Date.now().toString();
 const password = 'Clinic@12345';
 let checks = 0;
@@ -23,8 +23,8 @@ async function login(email, pass = password) {
   const claims = JSON.parse(Buffer.from(result.accessToken.split('.')[1], 'base64url'));
   return {token: result.accessToken, id: claims.userId, email};
 }
-async function register(role, admin, branchId) {
-  const email = `e2e.${role}.${runId}@clinic.test`;
+async function register(role, admin, branchId, label = role) {
+  const email = `e2e.${label}.${runId}@clinic.test`;
   await request('POST', `/auth/register/${role === 'patient' ? 'patient' : 'staff'}`,
     {email, password, fullName: `E2E ${role} ${runId}`, role, branchId}, admin?.token);
   return login(email);
@@ -51,16 +51,43 @@ checks++;
 const branch = await request('POST', '/branches', {branchName: `E2E Branch ${runId}`, address: 'Local integration test'}, admin.token);
 const doctor = await register('doctor', admin, branch.id);
 const staff = await register('staff', admin, branch.id);
+const otherBranch = (await request('GET', '/branches/simple')).find(b => b.id !== branch.id);
+const otherStaff = await register('staff', admin, otherBranch.id, 'staff.other');
 const patient = await register('patient', null, branch.id);
 await request('GET', '/users/getId', undefined, staff.token);
 await request('GET', `/users/${staff.id}`, undefined, staff.token);
+const name = `E2E Staff Updated ${runId}`;
+const phoneNumber = `0${runId.slice(-9)}`;
+const editedStaff = await request('PUT', '/users/me', {fullName: name, phoneNumber, role: 'admin', branchId: otherBranch.id}, staff.token);
+assert.equal(editedStaff.fullName, name);
+assert.equal(editedStaff.phoneNumber, phoneNumber);
+assert.equal(editedStaff.branchId, branch.id);
+assert.match(editedStaff.role, /^staff$/i);
+await request('PUT', '/users/me', {fullName: ' ', phoneNumber}, staff.token, 400);
+await request('PUT', '/users/me', {fullName: name, phoneNumber}, patient.token, 403);
+for (const actor of [staff, patient]) {
+  const newPassword = 'Updated@12345';
+  await request('PUT', '/auth/password', {currentPassword: 'wrong', newPassword}, actor.token, 400);
+  await request('PUT', '/auth/password', {currentPassword: password, newPassword}, actor.token, 204);
+  await request('POST', '/auth/login', {email: actor.email, password}, undefined, 401);
+  const relogin = await login(actor.email, newPassword);
+  await request('PUT', '/auth/password', {currentPassword: newPassword, newPassword: password}, relogin.token, 204);
+}
+const message = {name, email: patient.email, subject: `E2E contact ${runId}`, message: 'Please confirm the clinic hours.'};
+await request('POST', '/contact-messages', message, undefined, 401);
+await request('POST', '/contact-messages', {...message, email: 'invalid'}, patient.token, 400);
+await request('POST', '/contact-messages', message, patient.token, 201);
+await request('GET', '/contact-messages', undefined, patient.token, 403);
+const inbox = await request('GET', '/contact-messages', undefined, admin.token);
+assert.ok(inbox.content.some(row => row.subject === message.subject && row.message === message.message));
 await request('POST', '/branches', {branchName: 'Forbidden'}, patient.token, 403);
 const profile = await request('GET', '/patient-profiles/me', undefined, patient.token);
 assert.equal(profile.user?.id, patient.id, 'Patient profile must include the user required by the frontend');
 assert.equal(profile.user.passwordHash, undefined);
 await request('PUT', '/patient-profiles/me', {dateOfBirth: '1998-01-02', gender: 'male', address: 'Local test', allergies: 'None'}, patient.token);
-await request('PUT', '/doctor-profiles/me', {specialty: 'E2E Internal Medicine', degree: 'MD'}, doctor.token);
-await request('GET', '/doctor-profiles/me', undefined, doctor.token);
+const doctorName = `E2E Doctor Updated ${runId}`;
+await request('PUT', '/doctor-profiles/me', {fullName: doctorName, specialty: 'E2E Internal Medicine', degree: 'MD'}, doctor.token);
+assert.equal((await request('GET', '/doctor-profiles/me', undefined, doctor.token)).user.fullName, doctorName);
 for (const role of ['doctors', 'patients', 'staffs']) await request('POST', `/users/${role}/search`, {page: 0, size: 10}, admin.token);
 console.log('PASS registration, all roles, profiles and role restrictions');
 
@@ -108,9 +135,13 @@ const serviceTotal = await request('GET', `/medical-records/${record.id}/calcula
 assert.equal(serviceTotal.totalAmount, 150000);
 const drugTotal = await request('GET', `/medical-records/${record.id}/calculate-total?type=DRUG_PAYMENT`, undefined, staff.token);
 assert.equal(drugTotal.totalAmount, 20000);
-await request('GET', '/medical-records/patient/me', undefined, patient.token);
+const history = await request('GET', '/medical-records/patient/me', undefined, patient.token);
+assert.ok(history.content.some(row => row.medicalRecordId === record.id));
+assert.deepEqual(await request('GET', '/medical-records/staff/dashboard', undefined, staff.token), {total: 1, completed: 0, pending: 1});
+await request('GET', '/medical-records/staff/dashboard', undefined, patient.token, 403);
 await request('POST', `/medical-records/${record.id}/lock`, {signatureData: 'E2E signature'}, doctor.token);
 await request('PATCH', `/appointments/status/${appointment.id}`, {status: 'COMPLETED'}, staff.token);
+assert.deepEqual(await request('GET', '/medical-records/staff/dashboard', undefined, staff.token), {total: 1, completed: 1, pending: 0});
 await request('PATCH', `/appointments/status/${appointment.id}`, {status: 'COMPLETED'}, staff.token);
 const completedProfile = await request('GET', '/patient-profiles/me', undefined, patient.token);
 assert.equal(completedProfile.points, 15, 'Only completion awards points, once');
@@ -119,34 +150,84 @@ await request('POST', '/reviews', {appointmentId: appointment.id, rating: 5, com
 await request('GET', `/reviews/doctor/${doctor.id}`, undefined, patient.token);
 console.log('PASS medical records, prescriptions, totals, history and signature');
 
+const medicalStockBefore = (await request('GET', `/inventory/${branch.id}/${product.id}`, undefined, staff.token)).result.quantity;
+const servicePayment = await request('POST', `/api/v1/payment/appointments/${appointment.id}/services`, {}, patient.token);
+assert.equal(servicePayment.amount, 150000);
+await request('POST', `/api/v1/payment/${servicePayment.id}/submit`, {}, patient.token);
+assert.equal((await request('GET', `/inventory/${branch.id}/${product.id}`, undefined, staff.token)).result.quantity, medicalStockBefore);
+await request('POST', `/api/v1/payment/${servicePayment.id}/confirm`, {}, staff.token);
+await request('POST', `/api/v1/payment/${servicePayment.id}/confirm`, {}, admin.token, 403);
+assert.equal((await request('GET', `/appointments/${appointment.id}`, undefined, patient.token)).status, 'COMPLETED');
+assert.equal((await request('GET', `/inventory/${branch.id}/${product.id}`, undefined, staff.token)).result.quantity, medicalStockBefore - 1);
+const prescriptionPayment = await request('POST', `/api/v1/payment/appointments/${appointment.id}/prescription`, {}, patient.token);
+assert.equal(prescriptionPayment.amount, 20000);
+await request('POST', `/api/v1/payment/${prescriptionPayment.id}/submit`, {}, patient.token);
+await request('POST', `/api/v1/payment/${prescriptionPayment.id}/confirm`, {}, staff.token);
+assert.equal((await request('GET', `/inventory/${branch.id}/${product.id}`, undefined, staff.token)).result.quantity, medicalStockBefore - 3);
+console.log('PASS service and prescription transfer approval with separate stock deductions');
+
 const bill = await request('POST', '/bills/prod', {patientId: patient.id, branchId: branch.id, billType: 'DRUG_PAYMENT', items: [{productId: product.id, quantity: 3, unitPrice: 1}]}, staff.token);
 assert.equal(bill.totalAmount, 30000, 'Prices must come from the product catalog');
-await request('GET', `/bills/${bill.billId}`, undefined, staff.token);
-const checkout = await request('POST', `/api/v1/payment/bills/${bill.billId}/generate-payment`, {}, patient.token, [200, 503]);
-if (checkout.payUrl) {
-  const checkoutUrl = new URL(checkout.payUrl);
-  assert.equal(checkoutUrl.hostname, 'sandbox.vnpayment.vn');
-  assert.match(checkoutUrl.searchParams.get('vnp_SecureHash'), /^[a-f0-9]{128}$/);
-} else {
-  assert.equal(checkout.code, 503, 'Missing credentials must be reported explicitly');
-}
-await request('POST', `/bills/${bill.billId}/mark-paid`, undefined, staff.token);
+await request('GET', `/bills/${bill.billId}`, undefined, staff.token, 403);
+const checkout = await request('POST', `/api/v1/payment/bills/${bill.billId}`, {}, patient.token);
+assert.equal(checkout.status, 'PENDING');
+assert.ok(checkout.bankDetails.stk && checkout.bankDetails.bank && checkout.bankDetails.qrImage);
+await request('POST', `/api/v1/payment/${checkout.id}/confirm`, {}, staff.token, 409);
+await request('POST', `/api/v1/payment/${checkout.id}/confirm`, {}, otherStaff.token, 403);
+await request('POST', `/bills/${bill.billId}/mark-paid`, {}, otherStaff.token, 403);
+const submitted = await request('POST', `/api/v1/payment/${checkout.id}/submit`, {}, patient.token);
+assert.equal(submitted.status, 'AWAITING_CONFIRMATION');
+assert.equal((await request('GET', `/bills/${bill.billId}`, undefined, patient.token)).status, 'AWAITING_CONFIRMATION');
+await request('POST', `/api/v1/payment/${checkout.id}/confirm`, {}, patient.token, 403);
+await request('GET', '/api/v1/payment/queue?status=AWAITING_CONFIRMATION', undefined, staff.token);
+await request('GET', '/api/v1/payment/queue', undefined, admin.token, 403);
+await request('GET', `/api/v1/payment/${checkout.id}`, undefined, staff.token, 403);
+await request('POST', `/api/v1/payment/${checkout.id}/submit`, {}, admin.token, 403);
+const confirmations = await Promise.all([staff, staff].map(actor => request('POST', `/api/v1/payment/${checkout.id}/confirm`, {}, actor.token)));
+assert.ok(confirmations.every(p => p.status === 'PAID'));
 const inventory = await request('GET', `/inventory/${branch.id}/${product.id}`, undefined, staff.token);
-assert.equal(inventory.result.quantity, 97);
-await request('POST', `/bills/${bill.billId}/mark-paid`, undefined, staff.token);
+assert.equal(inventory.result.quantity, medicalStockBefore - 6);
+await request('POST', `/api/v1/payment/${checkout.id}/confirm`, {}, staff.token);
 const inventoryAgain = await request('GET', `/inventory/${branch.id}/${product.id}`, undefined, staff.token);
-assert.equal(inventoryAgain.result.quantity, 97, 'Repeated settlement must not deduct inventory again');
-await request('POST', `/api/v1/payment/bills/${bill.billId}/generate-payment`, {}, patient.token, checkout.payUrl ? 400 : 503);
+assert.equal(inventoryAgain.result.quantity, medicalStockBefore - 6, 'Repeated settlement must not deduct inventory again');
+const checkoutAgain = await request('POST', `/api/v1/payment/bills/${bill.billId}`, {}, patient.token);
+assert.equal(checkoutAgain.id, checkout.id);
+assert.equal(checkoutAgain.status, 'PAID');
+console.log('PASS bank transfer acknowledgement, branch staff approval, permissions and concurrent settlement');
 await request('POST', '/bills/search', {branchId: branch.id, page: 0, size: 20}, staff.token);
 await request('POST', '/bills/prod', {patientId: patient.id, branchId: branch.id, billType: 'DRUG_PAYMENT', items: [{productId: product.id, quantity: -1, unitPrice: 1}]}, staff.token, 400);
 const report = await request('GET', `/reports/revenue?branchId=${branch.id}`, undefined, admin.token);
-assert.equal(report.result?.totalRevenue ?? report.data?.totalRevenue, 30000);
+assert.equal(report.result?.totalRevenue ?? report.data?.totalRevenue, 200000);
+assert.deepEqual(report.result.topProducts[0], {productName: product.productName, quantity: 5, revenue: 50000, percentageOfTotal: 25});
+const serviceReport = await request('GET', `/reports/revenue?branchId=${branch.id}&billType=SERVICE_PAYMENT`, undefined, admin.token);
+assert.equal(serviceReport.result.totalRevenue, 150000);
+assert.deepEqual(serviceReport.result.topProducts, []);
+const dashboard = await request('GET', '/reports/dashboard', undefined, admin.token);
+assert.ok(dashboard.today >= 200000);
+assert.equal(dashboard.trend.length, 7);
+await request('GET', '/reports/dashboard', undefined, staff.token, 403);
 await request('GET', `/reports/revenue/export/excel?branchId=${branch.id}`, undefined, admin.token);
 await request('GET', `/reports/revenue/export/pdf?branchId=${branch.id}`, undefined, admin.token);
 const forecast = await request('POST', '/api/forecast/medicine/batch', {branch_id: branch.id, product_ids: [product.id], history_days: 7}, staff.token);
 assert.equal(forecast[product.id].success, true);
 assert.equal(forecast[product.id].forecast.length, 7);
 console.log('PASS server-priced bills, settlement, stock, reports, exports and forecasts');
+
+const stockPath = `/inventory/branch/${branch.id}/product/${product.id}`;
+await request('DELETE', stockPath, undefined, staff.token, 403);
+await request('DELETE', stockPath, undefined, admin.token, 409);
+await request('PATCH', '/inventory/stock', {branchId: branch.id, productId: product.id, quantityChange: -inventoryAgain.result.quantity}, staff.token);
+await request('DELETE', stockPath, undefined, admin.token, 204);
+await request('DELETE', stockPath, undefined, admin.token, 204);
+const branchStock = await request('POST', '/inventory/branch/search', {branchId: branch.id, page: 0, size: 10}, admin.token);
+assert.ok(!branchStock.result.content.some(row => row.productId === product.id));
+await request('DELETE', `/products/${product.id}`, undefined, admin.token, 204);
+const activeProducts = await request('POST', '/products/search', {search: product.productName, includeInactive: true}, patient.token);
+assert.equal(activeProducts.totalElements, 0);
+const inactiveProducts = await request('POST', '/products/search', {search: product.productName, includeInactive: true}, admin.token);
+assert.equal(inactiveProducts.content[0].active, false);
+await request('POST', '/bills/prod', {branchId: branch.id, billType: 'DRUG_PAYMENT', items: [{productId: product.id, quantity: 1, unitPrice: 1}]}, staff.token, 400);
+console.log('PASS inventory deletion, catalog withdrawal and preserved admin visibility');
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=', 'base64');
 for (const [route, actor] of [['/users/avatar', patient], [`/products/${product.id}/image`, admin]]) {
@@ -161,6 +242,12 @@ for (const [route, actor] of [['/users/avatar', patient], [`/products/${product.
 }
 console.log('PASS avatar and product image upload to local storage');
 
+const contacts = await request('GET', '/api/chat/users?q=' + encodeURIComponent(doctor.email), undefined, patient.token);
+assert.ok(contacts.some(contact => contact.id === doctor.id));
+const staffRoom = await request('POST', '/api/chat/rooms/one2one?userB=' + staff.id, {}, doctor.token);
+const staffMessage = await request('POST', '/api/chat/rooms/' + staffRoom.id + '/messages', {content: 'E2E doctor to staff'}, doctor.token);
+assert.equal(staffMessage.senderId, doctor.id);
+await request('GET', '/api/chat/rooms/' + staffRoom.id + '/messages', undefined, patient.token, 403);
 const room = await request('POST', `/api/chat/rooms/one2one?userA=${patient.id}&userB=${doctor.id}`, undefined, patient.token);
 await request('GET', `/api/chat/rooms/${room.id}/participants`, undefined, doctor.token);
 await request('GET', '/api/chat/doctors/online', undefined, patient.token);
@@ -173,7 +260,7 @@ await new Promise((resolve, reject) => {
   ws.addEventListener('message', event => {
     const frame = String(event.data);
     if (frame.startsWith('CONNECTED')) {
-      ws.send(`SUBSCRIBE\nid:e2e\ndestination:/topic/chat.${room.id}\n\n\0`);
+      ws.send(`SUBSCRIBE\nid:e2e\ndestination:/user/queue/chat\n\n\0`);
       const message = JSON.stringify({roomId: room.id, senderId: doctor.id, content: `E2E message ${runId}`, messageType: 'TEXT'});
       ws.send(`SEND\ndestination:/app/chat.send\ncontent-type:application/json\n\n${message}\0`);
     }
@@ -195,6 +282,24 @@ const messages = await request('GET', `/api/chat/rooms/${room.id}/messages`, und
 assert.ok(messages.some(m => m.content === `E2E message ${runId}`));
 console.log('PASS WebSocket/STOMP messages, online presence and chat persistence');
 
+const branchPage = await request('GET', '/branches/page?size=1&q=' + encodeURIComponent(branch.branchName), undefined, admin.token);
+assert.equal(branchPage.totalElements, 1); assert.equal(branchPage.content[0].id, branch.id);
+const servicePage = await request('POST', '/services/search/page', {search: service.serviceName, page: 0, size: 1}, admin.token);
+assert.equal(servicePage.totalElements, 1); assert.equal(servicePage.content[0].id, service.id);
+const contactSearch = '/api/chat/users/search?q=' + encodeURIComponent(runId);
+const firstContacts = await request('GET', contactSearch + '&page=0&size=2', undefined, patient.token);
+const nextContacts = await request('GET', contactSearch + '&page=1&size=2', undefined, patient.token);
+assert.equal(firstContacts.totalElements, 3);
+assert.equal(firstContacts.content.length, 2);
+assert.equal(nextContacts.content.length, 1);
+assert.equal(firstContacts.number, 0); assert.equal(nextContacts.number, 1);
+assert.equal(firstContacts.totalElements, nextContacts.totalElements);
+const firstContactIds = new Set(firstContacts.content.map(u => u.id));
+assert.ok(nextContacts.content.every(u => !firstContactIds.has(u.id)));
+const emptyContacts = await request('GET', '/api/chat/users/search?q=missing-pagination-' + runId, undefined, patient.token);
+assert.equal(emptyContacts.totalElements, 0); assert.equal(emptyContacts.content.length, 0);
+console.log('PASS paged branch, service and contact search APIs with accurate totals');
+
 fs.mkdirSync('.local', {recursive: true});
-fs.writeFileSync('.local/smoke-result.json', JSON.stringify({at: new Date().toISOString(), base, checks, accounts: {doctor: doctor.email, staff: staff.email, patient: patient.email}, branchId: branch.id}, null, 2));
+fs.writeFileSync('.local/smoke-result.json', JSON.stringify({at: new Date().toISOString(), base, checks, accounts: { doctor: doctor.email, staff: staff.email, patient: patient.email}, branchId: branch.id}, null, 2));
 console.log(`PASS ${checks} HTTP checks plus business assertions and WebSocket delivery`);

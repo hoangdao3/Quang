@@ -11,13 +11,15 @@ import {
   InventoryService, 
   InventoryItem 
 } from '../../../core/services/inventory.service';
-import { forkJoin } from 'rxjs';
-import * as AOS from 'aos';
+import { EMPTY, expand, forkJoin, reduce } from 'rxjs';
+import { Pagination } from '../../../shared/components/pagination/pagination';
+import { boundPage } from '../../../core/models/page-result';
 
 interface ProductForecastView {
   productId: string;
   productName: string;
   imageUrl?: string;
+  imageFailed?: boolean;
   currentStock: number;
   forecast7Days: number;
   avgDailyDemand: number;
@@ -25,7 +27,7 @@ interface ProductForecastView {
   urgency: 'critical' | 'warning' | 'ok';
   trend: 'up' | 'down' | 'stable';
   forecastData?: ForecastDataPoint[];
-  status: 'idle' | 'loading' | 'success' | 'error';
+  status: 'idle' | 'loading' | 'success' | 'error' | 'no-history';
   errorMessage?: string;
   selected: boolean; // ✅ NEW: Track selection
 }
@@ -33,12 +35,19 @@ interface ProductForecastView {
 @Component({
   selector: 'app-forecast-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, Pagination],
   templateUrl: './forecast-dashboard.html',
   styleUrl: './forecast-dashboard.scss'
 })
 export class ForecastDashboard implements OnInit {
-  branchId: string = 'f7816c42-9d8c-4ac5-bd89-aea043049ff4';
+  page = 0; size = 10;
+  get resultPage() { return boundPage(this.page, this.filteredResults.length, this.size); }
+  get visibleResults() {
+    const rows = this.filteredResults;
+    const page = boundPage(this.page, rows.length, this.size);
+    return rows.slice(page * this.size, (page + 1) * this.size);
+  }
+  branchId = '';
   
   inventoryItems: InventoryItem[] = [];
   forecastResults: ProductForecastView[] = [];
@@ -47,7 +56,7 @@ export class ForecastDashboard implements OnInit {
   isForecastingAll: boolean = false;
   
   // Settings
-  historyDays: number = 365;
+  historyDays = 730;
   safetyStockDays: number = 14;
   
   // Filters
@@ -66,27 +75,25 @@ export class ForecastDashboard implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    AOS.init({
-      duration: 400,
-      easing: 'ease-in-out',
-      once: true
-    });
     this.loadInventory();
   }
-  ngAfterViewInit() {
-  AOS.refresh();
-}
   loadInventory(): void {
     this.isLoadingInventory = true;
     
-    this.inventoryService.getInventoryByBranch({
-      page: 0,
+    const loadPage = (page: number) => this.inventoryService.getInventoryByBranch({
+      page,
+      includeUnstocked: true,
       size: 100,
       sortBy: 'quantity',
       sortDir: 'ASC'
-    }).subscribe({
-      next: (response) => {
-        this.inventoryItems = response.result.content;
+    });
+    loadPage(0).pipe(
+      expand(({result}) => result.number + 1 < result.totalPages ? loadPage(result.number + 1) : EMPTY),
+      reduce((items, {result}) => items.concat(result.content), [] as InventoryItem[])
+    ).subscribe({
+      next: items => {
+        this.inventoryItems = items;
+        this.branchId = items[0]?.branchId ?? '';
         this.initializeForecastViews();
         this.isLoadingInventory = false;
       },
@@ -116,21 +123,23 @@ export class ForecastDashboard implements OnInit {
 
   // ✅ NEW: Toggle single product selection
   toggleProductSelection(product: ProductForecastView): void {
+    if (this.isForecastingAll) return;
     product.selected = !product.selected;
   }
 
   // ✅ NEW: Select all visible products
   selectAllVisible(): void {
-    const allSelected = this.filteredResults.every(p => p.selected);
-    this.filteredResults.forEach(product => {
+    if (this.isForecastingAll) return;
+    const allSelected = this.visibleResults.every(p => p.selected);
+    this.visibleResults.forEach(product => {
       product.selected = !allSelected;
     });
   }
 
   // ✅ NEW: Check if all visible are selected
   get allVisibleSelected(): boolean {
-    return this.filteredResults.length > 0 && 
-           this.filteredResults.every(p => p.selected);
+    return this.visibleResults.length > 0 &&
+           this.visibleResults.every(p => p.selected);
   }
 
   // ✅ NEW: Get selected count
@@ -140,6 +149,7 @@ export class ForecastDashboard implements OnInit {
 
   // ✅ UPDATED: Forecast only selected products
   forecastSelectedProducts(): void {
+    if (this.isForecastingAll || !this.branchId) return;
     const selectedProducts = this.forecastResults.filter(p => p.selected);
     
     if (selectedProducts.length === 0) {
@@ -177,14 +187,17 @@ export class ForecastDashboard implements OnInit {
           return result?.status === 'success';
         }).length;
         
-        this.toastr.success(
-          `Đã dự báo thành công ${successCount}/${selectedProducts.length} sản phẩm`,
-          'Hoàn thành'
-        );
+        if (successCount === selectedProducts.length) {
+          this.toastr.success(`Đã dự báo ${successCount} sản phẩm`, 'Hoàn thành');
+        } else {
+          this.toastr.info(`Dự báo được ${successCount}/${selectedProducts.length} sản phẩm. Xem lý do ở từng sản phẩm.`);
+        }
       },
       error: (error) => {
         console.error('❌ Batch forecast error:', error);
         this.toastr.error('Lỗi khi dự báo hàng loạt', 'Lỗi');
+        this.forecastResults = this.forecastResults.map(item => item.status === 'loading'
+          ? { ...item, status: 'error', errorMessage: 'Không tải được dự báo. Vui lòng thử lại.' } : item);
         this.isForecastingAll = false;
       }
     });
@@ -198,6 +211,10 @@ export class ForecastDashboard implements OnInit {
       }
 
       const result = results[item.productId];
+      if (result?.data_points === 0 && !result.success) {
+        return { ...item, status: 'no-history', suggestedOrder: Math.max(0, 20 - item.currentStock),
+          urgency: item.currentStock === 0 ? 'critical' : item.currentStock < 20 ? 'warning' : 'ok' };
+      }
       
       if (!result || !result.success) {
         return {

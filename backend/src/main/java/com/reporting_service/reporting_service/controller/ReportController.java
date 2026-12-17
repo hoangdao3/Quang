@@ -31,6 +31,11 @@ public class ReportController {
     private final ExcelExportService excelExportService;
     private final PdfExportService pdfExportService;
 
+    @GetMapping("/dashboard")
+    public ReportingService.Dashboard dashboard() {
+        return reportingService.dashboard();
+    }
+
     @GetMapping("/summary")
     public ResponseEntity<Map<String, Object>> getSummaryReport() {
         return ResponseEntity.ok(reportingService.generateSummaryReport());

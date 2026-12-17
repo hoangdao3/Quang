@@ -16,4 +16,5 @@ public class InventorySearchRequest {
     private Integer maxQuantity;
     private Boolean lowStockOnly;
     private String productName;
+    private boolean includeUnstocked;
 }

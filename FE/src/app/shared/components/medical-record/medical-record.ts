@@ -1,7 +1,6 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MedicalRecordService } from '../../../core/services/medical-record.service';
-import { PaymentService } from '../../../core/services/payment.service';
 
 interface PerformedService {
   serviceId: string;
@@ -35,11 +34,9 @@ export class MedicalRecordViewDialogComponent implements OnInit {
   loading = true;
   error: string | null = null;
   data: MedicalRecordViewDto | null = null;
-  paymentLoading = false;
 
   constructor(
-    private service: MedicalRecordService,
-    private paymentService: PaymentService
+    private service: MedicalRecordService
   ) {}
 
   ngOnInit(): void {
@@ -69,47 +66,4 @@ export class MedicalRecordViewDialogComponent implements OnInit {
     return this.data.performedServices.reduce((sum, s) => sum + s.price, 0);
   }
 
-  proceedToPayment(): void {
-    if (!this.appointmentId) {
-      alert('Không tìm thấy mã cuộc hẹn');
-      return;
-    }
-    
-    console.log('=== PAYMENT INFO ===');
-    console.log('Appointment ID:', this.appointmentId);
-    console.log('Total Price:', this.getTotalPrice());
-    
-    if (confirm('Xác nhận thanh toán ' + this.getTotalPrice().toLocaleString('vi-VN') + ' VNĐ?')) {
-      this.paymentLoading = true;
-      
-      // GỌI VỚI APPOINTMENT ID
-      this.paymentService.generateBillPayment(this.appointmentId).subscribe({
-        next: (res) => {
-          console.log('✓ Payment response:', res);
-          if (res.payUrl) {
-            console.log('Redirecting to:', res.payUrl);
-            window.location.href = res.payUrl;
-          } else {
-            alert('Không nhận được URL thanh toán');
-            this.paymentLoading = false;
-          }
-        },
-        error: (err) => {
-          console.error('✗ Payment error:', err);
-          let errorMsg = 'Không thể tạo thanh toán. ';
-          if (err.error?.message) {
-            errorMsg += err.error.message;
-          } else if (err.status === 500) {
-            errorMsg += 'Lỗi server. Vui lòng kiểm tra backend logs.';
-          } else if (err.status === 404) {
-            errorMsg += 'Không tìm thấy cuộc hẹn (404)';
-          } else {
-            errorMsg += 'Vui lòng thử lại.';
-          }
-          alert(errorMsg);
-          this.paymentLoading = false;
-        }
-      });
-    }
-  }
 }

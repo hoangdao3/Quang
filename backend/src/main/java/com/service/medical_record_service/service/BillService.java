@@ -4,6 +4,8 @@ import com.service.medical_record_service.dto.request.BillLineRequest;
 import com.service.medical_record_service.dto.request.CreateBillRequest;
 import com.service.medical_record_service.dto.request.BillSearchRequest;
 import com.service.medical_record_service.dto.response.StockShortage;
+import com.service.medical_record_service.dto.response.OrderSummary;
+import com.clinic.api.PageResponse;
 import com.service.medical_record_service.dto.response.BillSearchItemDto;
 import com.service.medical_record_service.entity.Bill;
 import com.service.medical_record_service.entity.BillLine;
@@ -102,7 +104,7 @@ public class BillService {
         if (request.items() != null && !request.items().isEmpty()) {
             for (BillLineRequest li : request.items()) {
                 try {
-                    var prod = productInventoryClient.getProductById(li.productId());
+                    var prod = productInventoryClient.findAvailableProduct(li.productId()).orElseThrow();
                     BigDecimal unitPrice = prod.price();
                     priceMap.put(li.productId(), unitPrice);
                     total = total.add(unitPrice.multiply(BigDecimal.valueOf(li.quantity())));
@@ -149,7 +151,7 @@ public class BillService {
         if (request.items() != null && !request.items().isEmpty()) {
             for (BillLineRequest li : request.items()) {
                 try {
-                    var prod = productInventoryClient.getProductById(li.productId());
+                    var prod = productInventoryClient.findAvailableProduct(li.productId()).orElseThrow();
                     BigDecimal unitPrice = prod.price();
                     priceMap.put(li.productId(), unitPrice);
                     total = total.add(unitPrice.multiply(BigDecimal.valueOf(li.quantity())));
@@ -213,7 +215,7 @@ public class BillService {
         if (request.items() != null && !request.items().isEmpty()) {
             for (BillLineRequest li : request.items()) {
                 try {
-                    var prod = productInventoryClient.getProductById(li.productId());
+                    var prod = productInventoryClient.findAvailableProduct(li.productId()).orElseThrow();
                     BigDecimal unitPrice = prod.price();
                     priceMap.put(li.productId(), unitPrice);
                     total = total.add(unitPrice.multiply(BigDecimal.valueOf(li.quantity())));
@@ -262,6 +264,25 @@ public class BillService {
 
         return ResponseEntity.ok(Map.of("billId", bill.getId().toString(), "totalAmount", bill.getTotalAmount()));
     }
+    public void requireOwner(UUID id, UUID userId) {
+        Bill bill = billRepository.findById(id).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        if (!userId.equals(bill.getPatientId() == null ? bill.getCreatorId() : bill.getPatientId()))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+    }
+
+    public PageResponse<OrderSummary> ordersForPatient(UUID patientId, int page, int size) {
+        var pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100),
+                Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Specification<Bill> orders = (root, query, cb) -> cb.and(
+                cb.equal(root.get("patientId"), patientId),
+                cb.equal(root.get("billType"), BillType.DRUG_PAYMENT),
+                cb.isNotNull(root.get("recipientAddress")));
+        return PageResponse.of(billRepository.findAll(orders, pageable).map(bill ->
+                new OrderSummary(bill.getId(), bill.getCreatedAt(), bill.getRecipientName(),
+                        bill.getTotalAmount(), bill.getStatus())));
+    }
+
     public ResponseEntity<Map<String, Object>> getBill(@PathVariable("id") @NonNull UUID id) {
         Optional<Bill> opt = billRepository.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
@@ -287,7 +308,7 @@ public class BillService {
                 "items", items
         ));
     }
-    public ResponseEntity<Map<String, Object>> searchBills(@RequestBody BillSearchRequest request) {
+    public ResponseEntity<Map<String, Object>> searchBills(BillSearchRequest request, UUID ownerId) {
         int page = request.page() == null ? 0 : request.page();
         int size = request.size() == null ? 20 : request.size();
         Instant fromPaidAt = request.fromPaidAt() == null ? null : Instant.ofEpochMilli(request.fromPaidAt());
@@ -319,6 +340,7 @@ public class BillService {
         UUID branchId = request.branchId();
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Specification<Bill> spec = BillSpecifications.build(bt, st, branchId, fromPaidAt, toPaidAt, patientIdsFilter);
+        spec = spec.and((root, query, cb) -> cb.equal(cb.coalesce(root.get("patientId"), root.get("creatorId")), ownerId));
         Page<Bill> pageResult = billRepository.findAll(spec, pageable);
 
         List<BillSearchItemDto> content = new ArrayList<>();
@@ -395,6 +417,9 @@ public class BillService {
         }
 
         // Deduct stock for bill lines
+        if (bill.getStatus() != BillStatus.PENDING && bill.getStatus() != BillStatus.AWAITING_CONFIRMATION) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Hóa đơn không ở trạng thái được phép thanh toán.");
+        }
         var lines = billLineRepository.findByBillId(bill.getId());
         for (BillLine line : lines) {
             DeductStockRequest req = new DeductStockRequest();

@@ -12,7 +12,7 @@ import {
 } from '../../../core/services/inventory.service';
 import { InventoryCard } from '../../../shared/components/inventory-card/inventory-card';
 import { StockUpdateModal } from '../../../shared/components/stock-update-modal/stock-update-modal';
-import * as AOS from 'aos';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-inventory',
@@ -25,6 +25,8 @@ export class Inventory implements OnInit {
   inventoryItems: InventoryItem[] = [];
   searchTerm: string = '';
   isLoading: boolean = true;
+  saving = false;
+  detail: InventoryItem | null = null;
 
   // Pagination
   currentPage: number = 0;
@@ -47,23 +49,15 @@ export class Inventory implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    AOS.init({
-      duration: 500,
-      easing: 'ease-in-out',
-      once: true,
-      mirror: false
-    });
     this.loadInventory();
   }
-  ngAfterViewInit() {
-  AOS.refresh();
-}
 
   loadInventory(page: number = 0): void {
     this.isLoading = true;
     this.currentPage = page;
 
     const request: InventorySearchRequest = {
+      includeUnstocked: true,
       productName: this.searchTerm.trim(),
       page: page,
       size: this.pageSize,
@@ -99,25 +93,28 @@ export class Inventory implements OnInit {
 
   // ✅ Close Modal
   onCloseModal(): void {
+    if (this.saving) return;
     this.showStockModal = false;
     this.selectedItem = null;
   }
 
   // ✅ Confirm Stock Update
   onConfirmStockUpdate(quantityChange: number): void {
-    if (!this.selectedItem) return;
+    if (!this.selectedItem || this.saving || !Number.isInteger(quantityChange) ||
+        quantityChange === 0 || this.selectedItem.quantity + quantityChange < 0) return;
+    this.saving = true;
 
     const request: StockUpdateRequest = {
       productId: this.selectedItem.productId,
       quantityChange: quantityChange
     };
 
-    this.inventoryService.updateStock(request).subscribe({
+    this.inventoryService.updateStock(request).pipe(finalize(() => this.saving = false)).subscribe({
       next: (response) => {
         if (response.code === 0) {
           // Update item in list
           const index = this.inventoryItems.findIndex(
-            item => item.productId === this.selectedItem!.productId
+            item => item.productId === request.productId
           );
           if (index !== -1) {
             this.inventoryItems[index] = response.result;
@@ -128,7 +125,8 @@ export class Inventory implements OnInit {
             `Đã ${action} ${Math.abs(quantityChange)} sản phẩm`,
             'Thành công'
           );
-          this.onCloseModal();
+          this.showStockModal = false;
+          this.selectedItem = null;
         } else {
           this.toastr.error(response.message || 'Có lỗi xảy ra', 'Lỗi');
         }
@@ -232,15 +230,7 @@ export class Inventory implements OnInit {
   }
 
   onViewDetail(item: InventoryItem): void {
-    console.log('View detail:', item);
-    this.toastr.info(`Xem chi tiết: ${item.productName}`, 'Thông tin');
-  }
-
-  onDelete(item: InventoryItem): void {
-    if (confirm(`Bạn có chắc muốn xóa "${item.productName}" khỏi kho?`)) {
-      console.log('Delete:', item);
-      this.toastr.success(`Đã xóa: ${item.productName}`, 'Thành công');
-    }
+    this.detail = item;
   }
 
   private scrollToTop(): void {

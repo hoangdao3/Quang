@@ -5,11 +5,13 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { AuthService, PatientProfileDto, UpdatePatientProfileDto } from '../../../core/services/auth';
 import { ToastrService } from 'ngx-toastr';
 import * as AOS from 'aos';
+import { ChangePassword } from '../../../shared/components/change-password/change-password';
+import { MedicalRecords } from '../medical-records/medical-records';
 
 @Component({
   selector: 'app-patient-profile',
   standalone: true,
-  imports: [CommonModule, RouterModule, ReactiveFormsModule], // ✅ Added ReactiveFormsModule
+  imports: [CommonModule, RouterModule, ReactiveFormsModule, ChangePassword, MedicalRecords],
   templateUrl: './patient-profile.html',
   styleUrls: ['./patient-profile.scss']
 })

@@ -31,6 +31,7 @@ export interface StaffAppointmentSearchDto {
 }
 
 export interface AppointmentResponseDto {
+  hasMedicalRecord?: boolean;
   id: string;
   appointmentTime?: string;
   status?: string;
@@ -103,8 +104,8 @@ export interface MedicalRecordListItem {
     notes: string;
     priceAtBooking: number;
     patient: { id: string; fullName: string; email: string };
-    doctor: { id: string; fullName: string };
-    branch: { id: string; branchName: string; address: string };
+    doctor: { id: string; fullName: string } | null;
+    branch: { id: string; branchName: string; address: string } | null;
   };
 }
 
@@ -137,6 +138,10 @@ export class MedicalRecordService {
 
   createMedicalRecord(payload: CreateMedicalRecordDto): Observable<any> {
     return this.http.post(`${this.apiUrl}/medical-records`, payload);
+  }
+
+  changeStaffStatus(id: string, status: 'CONFIRMED' | 'CANCELED') {
+    return this.http.patch<void>(`${this.apiUrl}/appointments/staff/appointments/${id}/status`, { status });
   }
 
   getStaffAppointments(dto: StaffAppointmentSearchDto): Observable<SpringPage<AppointmentResponseDto>> {

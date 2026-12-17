@@ -38,7 +38,7 @@ public class ApplicationConfig {
 
             return new org.springframework.security.core.userdetails.User(
                     user.getEmail(),
-                    user.getPasswordHash(),
+                    user.getPasswordHash(), user.isActive(), true, true, true,
                     List.of(new SimpleGrantedAuthority(roleName))
             );
         };

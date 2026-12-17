@@ -24,6 +24,9 @@ interface ViewAppointment extends AppointmentResponseDto {
 })
 export class MedicalRecord implements OnInit {
   loading = false;
+  updating = false;
+  message = '';
+  failed = false;
   searchDto: StaffAppointmentSearchDto = {
     page: 0, size: 10, sort: 'appointmentTime,desc',
     startTime: '', endTime: '', searchText: '', status: ''
@@ -43,7 +46,36 @@ export class MedicalRecord implements OnInit {
   AOS.refresh();
   }
 
-  loadData(): void {
+  changeStatus(a: ViewAppointment, status: 'CONFIRMED' | 'CANCELED'): void {
+    if (this.updating || this.loading || a.hasMedicalRecord !== false) return;
+    const action = status === 'CONFIRMED' ? 'Xác nhận' : 'Hủy';
+    const time = a.appointmentTime ? ' lúc ' + new Date(a.appointmentTime).toLocaleString('vi-VN') : '';
+    if (!window.confirm(`${action} lịch hẹn của ${a.patientDisplayName || 'bệnh nhân'}${time}?`)) return;
+    this.updating = true;
+    this.message = '';
+    this.service.changeStaffStatus(a.id, status).subscribe({
+      next: () => {
+        this.updating = false;
+        this.failed = false;
+        this.message = status === 'CONFIRMED' ? 'Đã xác nhận lịch hẹn.' : 'Đã hủy lịch hẹn.';
+        if (this.searchDto.status && this.appointments.length === 1 && this.searchDto.page > 0) {
+          this.searchDto.page--;
+        }
+        this.loadData(true);
+      },
+      error: err => {
+        this.updating = false;
+        this.failed = true;
+        this.message = err.status === 409 ? 'Lịch đã thay đổi hoặc đã có bệnh án. Vui lòng kiểm tra lại.'
+          : err.status === 403 ? 'Bạn không có quyền cập nhật lịch này.'
+          : 'Không cập nhật được lịch hẹn. Vui lòng kiểm tra lại.';
+        this.loadData(true);
+      }
+    });
+  }
+
+  loadData(keepMessage = false): void {
+    if (!keepMessage) this.message = '';
     this.loading = true;
     this.service.getStaffAppointments(this.searchDto).subscribe({
       next: res => {
@@ -58,6 +90,8 @@ export class MedicalRecord implements OnInit {
         this.loading = false;
       },
       error: () => {
+        this.failed = true;
+        this.message = 'Không tải được lịch hẹn. Vui lòng tải lại.';
         this.appointments = [];
         this.loading = false;
       }

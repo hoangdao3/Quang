@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -34,7 +35,8 @@ export class CheckoutDialog {
     private fb: FormBuilder,
     private billService: BillService,
     private cartService: CartService,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private router: Router
   ) {
     this.checkoutForm = this.fb.group({
       recipientName: ['', [Validators.required, Validators.minLength(2)]],
@@ -56,6 +58,7 @@ export class CheckoutDialog {
   }
 
   onSubmit(): void {
+    if (this.loading) return;
     if (this.checkoutForm.invalid) {
       this.checkoutForm.markAllAsTouched();
       this.toastr.warning('Vui lòng điền đầy đủ thông tin');
@@ -87,23 +90,9 @@ export class CheckoutDialog {
         // Xóa giỏ hàng ngay sau khi tạo bill thành công
         this.cartService.clearCart();
         
-        // Tạo link thanh toán VNPay
-        this.billService.generatePayment(billResponse.billId).subscribe({
-          next: (paymentResponse) => {
-            this.toastr.info('Đang chuyển đến trang thanh toán...');
-            this.loading = false;
-            this.close();
-            
-            // Redirect đến VNPay
-            setTimeout(() => {
-              window.location.href = paymentResponse.payUrl;
-            }, 300);
-          },
-          error: (err) => {
-            this.loading = false;
-            this.handlePaymentError(err, billResponse.billId);
-          }
-        });
+        this.loading = false;
+        this.close();
+        this.billService.generatePayment(billResponse.billId).subscribe({ next: payment => this.router.navigate(['/payments', payment.id]), error: () => this.router.navigate(['/payments'], { queryParams: { billId: billResponse.billId } }) });
       },
       error: (err) => {
         this.loading = false;

@@ -2,7 +2,7 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 1000;
+  z-index: 1060;
 }
 
 .chat-bubble {
@@ -54,8 +54,8 @@
   position: absolute;
   bottom: 80px;
   right: 0;
-  width: 380px;
-  height: 550px;
+  width: min(380px, calc(100vw - 40px));
+  height: min(550px, calc(100dvh - 115px));
   background: white;
   border-radius: 16px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);

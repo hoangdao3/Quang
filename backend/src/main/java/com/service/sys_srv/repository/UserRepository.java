@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificationExecutor<User> {
     Optional<User> findByEmail(String email);
     List<User> findByRole(UserRole role);
+    long countByRoleIn(java.util.Collection<UserRole> roles);
     List<User> findByRoleAndFullNameIgnoreCaseContaining(UserRole role, String fullName);
 
     List<User> findByIdInAndRole(List<UUID> ids, UserRole role);

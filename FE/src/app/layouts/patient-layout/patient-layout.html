@@ -1,14 +1,14 @@
 <header class="header shadow-sm sticky-top bg-white border-bottom">
   <div class="container d-flex align-items-center justify-content-between py-2">
 
-    <a routerLink="/" class="d-flex align-items-center text-decoration-none">
+    <a routerLink="/home" class="d-flex align-items-center text-decoration-none">
       <i class="bi bi-heart-pulse-fill fs-4 text-brand"></i>
       <span class="fs-4 ms-2 fw-bold text-brand">Healthcare</span>
     </a>
 
     <ul class="nav align-items-center mb-0">
       <li class="nav-item">
-        <a routerLink="/" routerLinkActive="text-brand fw-semibold" [routerLinkActiveOptions]="{ exact: true }"
+        <a routerLink="/home" routerLinkActive="text-brand fw-semibold" [routerLinkActiveOptions]="{ exact: true }"
            class="nav-link px-3 text-dark">Nhà thuốc</a>
       </li>
       <li class="nav-item">
@@ -105,15 +105,15 @@
     </div>
 
     <div *ngIf="authService.isAuthenticated()" class="dropdown text-end">
-      <a href="#" class="d-block text-dark text-decoration-none dropdown-toggle"
-         data-bs-toggle="dropdown" aria-expanded="false">
+      <button type="button" class="btn border-0 p-0 text-dark dropdown-toggle"
+         data-bs-toggle="dropdown" aria-label="Tài khoản" aria-expanded="false">
         <ng-container *ngIf="currentUser?.avatarUrl; else defaultUserIcon">
           <img [src]="currentUser?.avatarUrl" alt="avatar" class="avatar-img-header" />
         </ng-container>
         <ng-template #defaultUserIcon>
           <i class="bi bi-person-circle fs-4"></i>
         </ng-template>
-      </a>
+      </button>
       <ul class="dropdown-menu text-small dropdown-menu-end shadow-sm">
         <!-- ✅ NEW: Profile Link -->
         <li>
@@ -127,7 +127,7 @@
           </a>
         </li>
         <li>
-          <a class="dropdown-item" href="#">
+          <a class="dropdown-item" routerLink="/my-orders">
             <i class="bi bi-card-list me-2"></i> Đơn hàng của tôi
           </a>
         </li>
@@ -151,7 +151,7 @@
     <footer class="row row-cols-1 row-cols-sm-2 row-cols-md-5 py-5">
       <div class="col mb-3">
         <a
-          routerLink="/"
+          routerLink="/home"
           class="d-flex align-items-center mb-3 link-body-emphasis text-decoration-none"
         >
           <i class="bi bi-heart-pulse-fill fs-4 text-brand me-2"></i>
@@ -166,7 +166,7 @@
         <h5>Chức năng</h5>
         <ul class="nav flex-column">
           <li class="nav-item mb-2">
-            <a routerLink="/" class="nav-link p-0 text-body-secondary">Nhà thuốc</a>
+            <a routerLink="/home" class="nav-link p-0 text-body-secondary">Nhà thuốc</a>
           </li>
           <li class="nav-item mb-2">
             <a (click)="handleProtectedLink('/appointments')" class="nav-link p-0 text-body-secondary" style="cursor: pointer">
@@ -207,4 +207,3 @@
 <app-auth-modal *ngIf="isAuthModalOpen" (closeModal)="isAuthModalOpen = false"></app-auth-modal> 
 
 <!-- Chat bubble chỉ hiển thị khi đã đăng nhập -->
-<app-chat-bubble *ngIf="authService.isAuthenticated()" [userRole]="'PATIENT'"></app-chat-bubble>

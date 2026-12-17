@@ -1,0 +1,31 @@
+:host { display: block; color: #22334a; }
+.payment-page { min-height: 100dvh; background: #f2f6fb; padding: 28px 20px 100px; }
+.payment-page.embedded { min-height: auto; padding: 8px 0 40px; background: transparent; }
+.topbar { max-width: 1000px; margin: 0 auto 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.topbar a { text-decoration: none; }
+.payment-card { max-width: 1000px; margin: auto; padding: 32px; border-radius: 20px; background: white; border: 1px solid #e1e8f1; box-shadow: 0 8px 32px #183a5b08; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.eyebrow { font-size: 12px; letter-spacing: .1em; font-weight: 700; color: #5d7590; margin-bottom: 8px; }
+h1 { font-size: 27px; font-weight: 700; margin-bottom: 20px; }
+h2 { font-size: 22px; font-weight: 700; }
+.amount { font-size: 42px; font-weight: 750; color: #155ab6; margin: 16px 0 24px; }
+.amount small { font-size: 18px; }
+.status { display: inline-block; white-space: nowrap; background: #eef2f7; color: #506079; border-radius: 24px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
+.status.waiting { background: #fff2cf; color: #88610b; }
+.status.paid { background: #dcf6e8; color: #126b42; }
+.transfer-info { display: grid; grid-template-columns: 240px 1fr; gap: 36px; align-items: center; margin: 24px 0; }
+.qr { border: 1px solid #e1e8f1; border-radius: 16px; padding: 16px; text-align: center; }
+.qr img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+dt { font-size: 13px; color: #6a7c90; font-weight: 500; }
+dd { font-size: 18px; margin: 3px 0 18px; overflow-wrap: anywhere; }
+.account, .reference { font-weight: 750; letter-spacing: .03em; }
+.action-box { border-top: 1px solid #e8edf3; padding: 24px 0 4px; }
+.waiting-box, .paid-box { text-align: center; border-radius: 12px; padding: 28px 20px; }
+.waiting-box { background: #fff9e9; color: #71540d; }
+.paid-box { background: #eaf8f0; color: #176440; }
+.action-box > i { display: block; font-size: 38px; margin-bottom: 12px; }
+.footnote { color: #718095; font-size: 12px; margin: 20px 0 0; }
+.empty { padding: 32px 12px; text-align: center; color: #758299; }
+.pagination-controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 20px; }
+small { color: #6a7c90; }
+@media(max-width: 600px) { .payment-page { padding: 18px 12px 90px; } .payment-card { padding: 22px 16px; } .transfer-info { grid-template-columns: 1fr; gap: 20px; } .qr { width: 220px; margin: auto; } .amount { font-size: 34px; } }

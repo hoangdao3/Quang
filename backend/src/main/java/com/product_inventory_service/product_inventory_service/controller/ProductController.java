@@ -74,9 +74,12 @@ public class ProductController {
 
     @PostMapping("/search")
     public ResponseEntity<Page<ProductSearchResponseDto>> searchProducts(
-            @RequestBody ProductSearchRequest request
+            @RequestBody ProductSearchRequest request,
+            org.springframework.security.core.Authentication authentication
     ) {
-        Page<ProductSearchResponseDto> resultPage = productService.searchProducts(request);
+        boolean includeInactive = request.isIncludeInactive() && authentication != null
+                && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("admin"));
+        Page<ProductSearchResponseDto> resultPage = productService.searchProducts(request, includeInactive);
         return ResponseEntity.ok(resultPage);
     }
 

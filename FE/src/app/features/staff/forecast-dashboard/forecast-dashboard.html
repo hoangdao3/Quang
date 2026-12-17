@@ -2,7 +2,7 @@
   <div class="container-fluid px-4 py-4">
     
     <!-- Header -->
-    <div class="page-header mb-4" data-aos="fade-down">
+    <div class="page-header mb-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div>
           <h2 class="page-title mb-2">
@@ -31,7 +31,7 @@
             [disabled]="isLoadingInventory || filteredResults.length === 0"
             (click)="selectAllVisible()">
             <i class="bi" [class.bi-check-square]="allVisibleSelected" [class.bi-square]="!allVisibleSelected"></i>
-            <span class="ms-2">{{ allVisibleSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả' }}</span>
+            <span class="ms-2">{{ allVisibleSelected ? 'Bỏ chọn trang này' : 'Chọn trang này' }}</span>
           </button>
 
           <!-- Forecast Button -->
@@ -56,7 +56,7 @@
     <div class="stats-section mb-4" *ngIf="totalProducts > 0">
       <div class="row g-3">
         
-        <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="0">
+        <div class="col-lg-3 col-md-6">
           <div class="stat-card stat-primary">
             <div class="stat-icon">
               <i class="bi bi-boxes"></i>
@@ -68,7 +68,7 @@
           </div>
         </div>
 
-        <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="100">
+        <div class="col-lg-3 col-md-6">
           <div class="stat-card stat-warning">
             <div class="stat-icon">
               <i class="bi bi-exclamation-triangle"></i>
@@ -80,7 +80,7 @@
           </div>
         </div>
 
-        <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="200">
+        <div class="col-lg-3 col-md-6">
           <div class="stat-card stat-danger">
             <div class="stat-icon">
               <i class="bi bi-shield-exclamation"></i>
@@ -92,7 +92,7 @@
           </div>
         </div>
 
-        <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="300">
+        <div class="col-lg-3 col-md-6">
           <div class="stat-card stat-success">
             <div class="stat-icon">
               <i class="bi bi-cart-plus"></i>
@@ -108,7 +108,7 @@
     </div>
 
     <!-- Filters & Search -->
-    <div class="filters-section mb-4" data-aos="fade-up">
+    <div class="filters-section mb-4">
       <div class="card border-0 shadow-sm">
         <div class="card-body">
           <div class="row g-3">
@@ -121,11 +121,11 @@
                   type="text" 
                   class="form-control"
                   placeholder="Tìm kiếm sản phẩm..."
-                  [(ngModel)]="searchTerm">
+                  [(ngModel)]="searchTerm" (ngModelChange)="page = 0">
                 <button 
                   *ngIf="searchTerm"
                   class="clear-btn"
-                  (click)="searchTerm = ''">
+                  (click)="searchTerm = ''; page = 0">
                   <i class="bi bi-x-circle"></i>
                 </button>
               </div>
@@ -133,7 +133,7 @@
 
             <!-- Filter Urgency -->
             <div class="col-lg-3 col-md-6">
-              <select class="form-select" [(ngModel)]="filterUrgency">
+              <select class="form-select" [(ngModel)]="filterUrgency" (ngModelChange)="page = 0">
                 <option value="all">Tất cả mức độ</option>
                 <option value="critical">🚨 Khẩn cấp</option>
                 <option value="warning">⚠️ Cảnh báo</option>
@@ -143,7 +143,7 @@
 
             <!-- Sort -->
             <div class="col-lg-3 col-md-6">
-              <select class="form-select" [(ngModel)]="sortBy">
+              <select class="form-select" [(ngModel)]="sortBy" (ngModelChange)="page = 0">
                 <option value="urgency">Sắp xếp: Mức độ</option>
                 <option value="name">Sắp xếp: Tên A-Z</option>
                 <option value="stock">Sắp xếp: Tồn kho</option>
@@ -154,10 +154,10 @@
             <!-- History Days -->
             <div class="col-lg-2 col-md-6">
               <select class="form-select" [(ngModel)]="historyDays">
-                <option [value]="90">3 tháng</option>
-                <option [value]="180">6 tháng</option>
-                <option [value]="365">1 năm</option>
-                <option [value]="730">2 năm</option>
+                <option [ngValue]="90">3 tháng</option>
+                <option [ngValue]="180">6 tháng</option>
+                <option [ngValue]="365">1 năm</option>
+                <option [ngValue]="730">2 năm</option>
               </select>
             </div>
 
@@ -177,13 +177,11 @@
       
       <div class="forecast-list">
         <div 
-          *ngFor="let product of filteredResults; let i = index"
+          *ngFor="let product of visibleResults; let i = index"
           class="forecast-item"
           [class.loading]="product.status === 'loading'"
           [class.error]="product.status === 'error'"
-          [class.selected]="product.selected"
-          data-aos="fade-up"
-          [attr.data-aos-delay]="(i % 10) * 50">
+          [class.selected]="product.selected">
           
           <!-- ✅ Checkbox -->
           <div class="product-checkbox">
@@ -191,6 +189,7 @@
               type="checkbox"
               class="form-check-input"
               [checked]="product.selected"
+              [disabled]="isForecastingAll"
               (change)="toggleProductSelection(product)"
               [id]="'product-' + product.productId">
             <label [for]="'product-' + product.productId" class="visually-hidden">
@@ -201,9 +200,10 @@
           <!-- Product Image -->
           <div class="product-thumbnail" (click)="toggleProductSelection(product)">
             <img 
-              [src]="product.imageUrl || 'assets/images/default-product.png'" 
+              *ngIf="product.imageUrl && !product.imageFailed; else fallback" [src]="product.imageUrl"
               [alt]="product.productName"
-              (error)="$event.target.src='assets/images/default-product.png'">
+              (error)="product.imageFailed=true">
+            <ng-template #fallback><i class="bi bi-box-seam text-muted" aria-hidden="true"></i></ng-template>
           </div>
 
           <!-- Product Info -->
@@ -237,6 +237,10 @@
               <span class="ms-2 text-muted">Đang dự báo...</span>
             </div>
 
+            <div *ngIf="product.status === 'no-history'" class="small text-muted">
+              Chưa có lịch sử bán tại chi nhánh trong kỳ này nên chưa thể dự báo.
+              <strong *ngIf="product.suggestedOrder">Còn thiếu {{ product.suggestedOrder }} để đạt mức tồn 20.</strong>
+            </div>
             <!-- Error -->
             <div *ngIf="product.status === 'error'" class="status-error">
               <i class="bi bi-exclamation-circle text-danger"></i>
@@ -298,6 +302,8 @@
       </div>
 
     </div>
+
+    <app-pagination *ngIf="!isLoadingInventory" [page]="resultPage" [size]="size" [total]="filteredResults.length" [loading]="isForecastingAll" (pageChange)="page = $event" (sizeChange)="size = $event; page = 0"></app-pagination>
 
     <!-- Empty State -->
     <div *ngIf="!isLoadingInventory && filteredResults.length === 0 && totalProducts === 0" 

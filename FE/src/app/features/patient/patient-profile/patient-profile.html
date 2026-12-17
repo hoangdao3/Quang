@@ -124,7 +124,7 @@
               [class.active]="activeTab === 'medical'"
               (click)="setActiveTab('medical')">
               <i class="bi bi-file-medical me-2"></i>
-              Medical History
+              Lịch sử khám bệnh
             </button>
           </li>
           <li class="nav-item" role="presentation">
@@ -133,7 +133,7 @@
               [class.active]="activeTab === 'password'"
               (click)="setActiveTab('password')">
               <i class="bi bi-shield-lock me-2"></i>
-              Change Password
+              Đổi mật khẩu
             </button>
           </li>
         </ul>
@@ -449,7 +449,7 @@
           <!-- MEDICAL HISTORY TAB -->
           <div *ngIf="activeTab === 'medical'" class="tab-pane-content">
             <div class="section-header">
-              <h4 class="section-title">Medical History</h4>
+              <h4 class="section-title">Thông tin khám bệnh</h4>
             </div>
             
             <!-- ✅ Show medical history if available -->
@@ -466,40 +466,22 @@
             <ng-template #noMedicalRecords>
               <div class="alert alert-info">
                 <i class="bi bi-info-circle me-2"></i>
-                Hiện tại chưa có hồ sơ bệnh án. Hồ sơ sẽ được cập nhật sau mỗi lần khám.
+                Chưa khai báo tiền sử bệnh.
               </div>
             </ng-template>
 
-            <!-- ✅ Future: List of medical records -->
             <div class="section-header mt-4">
               <h6 class="section-title">Lịch sử khám bệnh</h6>
             </div>
-            <div class="alert alert-secondary">
-              <i class="bi bi-calendar2-week me-2"></i>
-              Danh sách lịch sử khám bệnh sẽ được hiển thị tại đây.
-            </div>
+            <app-medical-records [embedded]="true"></app-medical-records>
           </div>
 
           <!-- CHANGE PASSWORD TAB -->
           <div *ngIf="activeTab === 'password'" class="tab-pane-content">
             <div class="section-header">
-              <h4 class="section-title">Change Password</h4>
+              <h4 class="section-title">Đổi mật khẩu</h4>
             </div>
-            <div class="alert alert-info">
-              <i class="bi bi-info-circle me-2"></i>
-              Chức năng đổi mật khẩu sẽ được cập nhật sau.
-            </div>
-
-            <!-- ✅ Placeholder for Password Form -->
-            <div class="text-muted small">
-              <p><strong>Yêu cầu mật khẩu mới:</strong></p>
-              <ul>
-                <li>Ít nhất 8 ký tự</li>
-                <li>Chứa ít nhất 1 chữ hoa</li>
-                <li>Chứa ít nhất 1 chữ số</li>
-                <li>Chứa ít nhất 1 ký tự đặc biệt</li>
-              </ul>
-            </div>
+            <app-change-password></app-change-password>
           </div>
 
         </div>

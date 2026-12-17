@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms'; 
 import { ProductService } from '../../../core/services/product';
 import { BranchService, Branch } from '../../../core/services/branch.service';
+import { ToastrService } from 'ngx-toastr';
+import { ProductDetail } from '../../../shared/components/product-detail/product-detail';
 
 interface InventoryProduct {
   branchId: string;
@@ -15,7 +17,7 @@ interface InventoryProduct {
 @Component({
   selector: 'app-admin-products',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ProductDetail],
   templateUrl: './products.html',
   styleUrl: './products.scss',
 })
@@ -28,10 +30,13 @@ export class AdminProducts implements OnInit {
   totalElements = 0;
   branches: Branch[] = [];
   branchId: string = '';
+  deleting = false;
+  selectedProductId?: string;
 
   constructor(
     private productService: ProductService,
-    private branchService: BranchService
+    private branchService: BranchService,
+    private toastr: ToastrService,
   ) {}
 
   ngOnInit(): void {
@@ -69,12 +74,19 @@ export class AdminProducts implements OnInit {
     };
     this.productService.searchInventoryByBranch(body).subscribe({
       next: res => {
+        if (body.branchId !== this.branchId || body.page !== this.page) return;
+        if (this.page > 0 && this.page >= res.result.totalPages) {
+          this.page = Math.max(0, res.result.totalPages - 1);
+          this.loadProducts();
+          return;
+        }
         this.products = res.result.content;
         this.totalPages = res.result.totalPages;
         this.totalElements = res.result.totalElements;
         this.isLoading = false;
       },
       error: () => {
+        if (body.branchId !== this.branchId || body.page !== this.page) return;
         this.isLoading = false;
         this.products = [];
         this.totalPages = 1;
@@ -96,10 +108,19 @@ export class AdminProducts implements OnInit {
   }
 
   deleteProduct(productId: string): void {
-    if (confirm('Bạn có chắc muốn xóa sản phẩm này?')) {
-      // TODO: Gọi API xóa sản phẩm khỏi kho nếu có
-      alert('Đã xóa (mock)');
-      this.loadProducts();
-    }
+    if (this.deleting || !confirm('Xóa sản phẩm đã hết hàng khỏi kho của chi nhánh này?')) return;
+    this.deleting = true;
+    this.productService.removeEmptyStock(this.branchId, productId).subscribe({
+      next: () => {
+        this.deleting = false;
+        this.toastr.success('Đã xóa sản phẩm khỏi kho chi nhánh.');
+        this.loadProducts();
+      },
+      error: err => {
+        this.deleting = false;
+        this.toastr.error(err.status === 409 ? 'Chỉ có thể xóa sản phẩm khi tồn kho bằng 0.' : 'Không thể xóa sản phẩm khỏi kho.');
+        this.loadProducts();
+      },
+    });
   }
 }

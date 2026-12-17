@@ -17,6 +17,7 @@ export const ADMIN_ROUTES: Routes = [
     path: 'dashboard',
     component: AdminDashboard,
   },
+  { path: 'contact-inbox', loadComponent: () => import('./contact-inbox/contact-inbox').then(m => m.ContactInbox) },
   {
     path: 'users',
     component: AdminUsers,

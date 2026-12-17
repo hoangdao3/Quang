@@ -17,14 +17,18 @@ import com.service.medical_record_service.entity.Enum.BillStatus;
 @Transactional
 public class MedicalRecordServiceClient extends LocalModuleAdapter {
   @Autowired @Lazy private com.service.medical_record_service.repository.BillRepository bills;
-  @Autowired @Lazy private com.service.sys_srv.service.AuthService users;
 
   public List<BillSearchItemDto> searchBills(String type, String status, Instant start, Instant end, UUID branchId) {
-    var spec = BillSpecifications.build(type == null ? null : BillType.valueOf(type), status == null ? null : BillStatus.valueOf(status), branchId, start, end, null);
+    var spec = BillSpecifications.build(type == null ? null : BillType.valueOf(type), status == null ? null : BillStatus.valueOf(status), branchId, null, null, null);
+    spec = spec.and((root, query, cb) -> {
+      var date = cb.<Instant>coalesce(root.get("paidAt"), root.get("createdAt"));
+      var from = start == null ? cb.conjunction() : cb.greaterThanOrEqualTo(date, start);
+      var to = end == null ? cb.conjunction() : cb.lessThanOrEqualTo(date, end);
+      return cb.and(from, to);
+    });
     var result = bills.findAll(spec);
-    var ids = result.stream().map(b -> b.getPatientId()).filter(Objects::nonNull).distinct().toList();
-    var names = ids.isEmpty() ? Map.<UUID, String>of() : users.getPatientNames(ids);
-    return result.stream().map(b -> new BillSearchItemDto(b.getId(), b.getBillType().name(), b.getStatus().name(), b.getBranchId(), b.getPatientId(), names.get(b.getPatientId()), b.getTotalAmount(), b.getPaidAt(), b.getCreatedAt())).toList();
+    return result.stream().map(b -> new BillSearchItemDto(b.getId(), b.getBillType().name(), b.getStatus().name(),
+        b.getBranchId(), b.getPatientId(), null, b.getTotalAmount(), b.getPaidAt(), b.getCreatedAt())).toList();
   }
 
 }

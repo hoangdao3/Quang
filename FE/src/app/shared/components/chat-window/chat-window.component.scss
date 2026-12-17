@@ -210,3 +210,8 @@ $bubble-other: #ffffff;
 // Custom Scrollbar
 .chat-body::-webkit-scrollbar { width: 6px; }
 .chat-body::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+.contact-search { padding: 12px 16px; border-bottom: 1px solid #edf1f6; }
+.contact-search small { display: block; font-size: 11px; color: #708096; margin-top: 8px; }
+.contact-result { width: 100%; border: 0; border-bottom: 1px solid #edf1f6; background: white; text-align: left; gap: 10px; }
+.contact-result:disabled { opacity: .6; }
+.contact-email { display: block; font-size: 12px; color: #687991; overflow-wrap: anywhere; }

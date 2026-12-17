@@ -60,6 +60,20 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+
+    @Transactional
+    public void changePassword(String email, String currentPassword, String newPassword) {
+        if (currentPassword == null || newPassword == null || newPassword.length() < 8)
+            throw new IllegalArgumentException("Mật khẩu mới phải có ít nhất 8 ký tự.");
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản không tồn tại."));
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash()))
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác.");
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash()))
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final PatientProfileRepository patientProfileRepository;
@@ -136,6 +150,19 @@ public class AuthService {
 
     @Transactional
     public DoctorProfile updateDoctorProfile(UUID userId, UpdateDoctorProfileRequest request) {
+        User user = userRepository.findById(userId).orElseThrow();
+        if (request.getFullName() != null) {
+            if (request.getFullName().isBlank() || request.getFullName().length() > 120)
+                throw new IllegalArgumentException("Họ tên không hợp lệ.");
+            user.setFullName(request.getFullName().trim());
+        }
+        if (request.getPhoneNumber() != null) {
+            String phone = request.getPhoneNumber().trim();
+            if (!phone.isEmpty() && !phone.matches("[0-9+() .-]{8,20}"))
+                throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
+            user.setPhoneNumber(phone.isEmpty() ? null : phone);
+        }
+        userRepository.save(user);
         DoctorProfile profile = getDoctorProfile(userId);
 
         // Cập nhật các trường
@@ -482,6 +509,21 @@ public class AuthService {
             dto.setPoints(0);
         }
         return dto;
+    }
+
+    @Transactional
+    public UserDto updateOwnProfile(String email, com.service.sys_srv.dto.request.UpdateOwnProfileRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new AppException(ERROR_CODE.USER_NOT_FOUND));
+        user.setFullName(request.fullName().strip());
+        user.setPhoneNumber(request.phoneNumber() == null || request.phoneNumber().isBlank()
+                ? null : request.phoneNumber());
+        try {
+            return convertToDto(userRepository.saveAndFlush(user));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Số điện thoại đã được sử dụng.", e);
+        }
     }
 
     public UserDto updateUser(UUID userId, UpdateUserRequest request) {

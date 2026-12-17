@@ -1,6 +1,6 @@
 import { Component, OnInit,AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService, UserDto } from '../../../core/services/auth';
 import { AppointmentService, AppointmentResponseDto } from '../../../core/services/AppointmentService';
@@ -30,7 +30,8 @@ export class MyAppointmentsComponent implements OnInit {
   constructor(
     private authService: AuthService,
     private appointmentService: AppointmentService,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -246,51 +247,10 @@ Ghi chú: ${appointment.notes || 'Không có'}
     });
   }
 
-  /**
-   * ✅ Pay now - CHỈ cho PENDING
-   * Redirect to VNPay payment page
-   */
   payNow(appointment: AppointmentResponseDto): void {
-    // ✅ Validation: Chỉ cho phép thanh toán khi status = PENDING
-    if (appointment.status !== 'PENDING') {
-      this.toastr.warning('Chỉ có thể thanh toán cho lịch hẹn đang chờ xác nhận.', 'Không thể thanh toán');
-      return;
-    }
-
-    console.log('💳 Creating payment for appointment:', appointment.id);
-    this.toastr.info('Đang tạo link thanh toán...', 'Vui lòng chờ');
-    
-    // ✅ Gọi API tạo payment
     this.appointmentService.createPayment(appointment.id).subscribe({
-      next: (paymentUrl: string) => {
-        if (paymentUrl && paymentUrl.startsWith('http')) {
-          console.log('✅ Redirecting to payment URL:', paymentUrl);
-          this.toastr.success('Đang chuyển đến trang thanh toán VNPay...', 'Thành công');
-          
-          // Redirect sau 1 giây
-          setTimeout(() => {
-            window.location.href = paymentUrl;
-          }, 1000);
-        } else {
-          this.toastr.error('Không thể tạo link thanh toán.', 'Lỗi');
-          console.error('Invalid payment URL:', paymentUrl);
-        }
-      },
-      error: (err: any) => {
-        console.error('❌ Error creating payment:', err);
-        
-        let errorMsg = 'Không thể tạo thanh toán. Vui lòng thử lại.';
-        
-        if (err.error?.message) {
-          errorMsg = err.error.message;
-        } else if (err.status === 404) {
-          errorMsg = 'Không tìm thấy lịch hẹn này.';
-        } else if (err.status === 400) {
-          errorMsg = 'Lịch hẹn không hợp lệ để thanh toán. Chỉ lịch hẹn "Chờ xác nhận" mới có thể thanh toán.';
-        }
-        
-        this.toastr.error(errorMsg, 'Lỗi');
-      }
+      next: payment => this.router.navigate(['/payments', payment.id]),
+      error: err => this.toastr.error(err.error?.message || 'Không mở được thanh toán. Vui lòng thử lại.')
     });
   }
 }

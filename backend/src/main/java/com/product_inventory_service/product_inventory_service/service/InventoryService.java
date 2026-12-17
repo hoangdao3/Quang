@@ -2,6 +2,7 @@ package com.product_inventory_service.product_inventory_service.service;
 
 import com.product_inventory_service.product_inventory_service.dto.request.DeductStockRequest;
 import com.product_inventory_service.product_inventory_service.entity.Inventory;
+import com.product_inventory_service.product_inventory_service.dto.response.InventoryResponseDto;
 import com.product_inventory_service.product_inventory_service.entity.InventoryId;
 import com.product_inventory_service.product_inventory_service.exception.AppException;
 import com.product_inventory_service.product_inventory_service.exception.ERROR_CODE;
@@ -27,8 +28,27 @@ public class InventoryService {
     @Value("${inventory.warning.threshold:20}")
     private int stockThreshold;
 
+    public Page<InventoryResponseDto> catalog(UUID branchId, String name, boolean byQuantity, int page, int size) {
+        return inventoryRepository.catalog(branchId, name == null ? "" : name.trim(), byQuantity,
+                PageRequest.of(page, size));
+    }
+
     public List<Inventory> getInventoryByBranch(UUID branchId) {
         return inventoryRepository.findById_BranchId(branchId);
+    }
+
+    @Transactional
+    public void removeEmptyStock(UUID branchId, UUID productId) {
+        InventoryId id = new InventoryId();
+        id.setBranchId(branchId);
+        id.setProductId(productId);
+        inventoryRepository.findForUpdate(id).ifPresent(inventory -> {
+            if (inventory.getQuantity() != 0) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT, "Chỉ có thể xóa sản phẩm khi tồn kho bằng 0.");
+            }
+            inventoryRepository.delete(inventory);
+        });
     }
 
     @Transactional

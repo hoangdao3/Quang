@@ -1,3 +1,5 @@
+import { TransferPayment } from './bank-transfer.service';
+import { PageResult } from '../models/page-result';
 import { environment } from '../../../environments/environment';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -22,14 +24,22 @@ export interface CreateBillResponse {
   totalAmount: number;
 }
 
-export interface GeneratePaymentResponse {
-  payUrl: string;
+export interface OrderSummary {
+  id: string;
+  createdAt: string;
+  recipientName: string | null;
+  totalAmount: number;
+  status: string;
 }
 
 @Injectable({ providedIn: 'root' })
 export class BillService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
+
+  myOrders(page: number, size: number): Observable<PageResult<OrderSummary>> {
+    return this.http.get<PageResult<OrderSummary>>(this.apiUrl + '/bills/mine/orders', { params: { page, size } });
+  }
 
   createOnlinePurchase(request: CreateBillRequest): Observable<CreateBillResponse> {
     const url = `${this.apiUrl}/bills/online-purchase`;
@@ -52,21 +62,8 @@ export class BillService {
     );
   }
 
-  generatePayment(billId: string): Observable<GeneratePaymentResponse> {
-    const url = `${this.apiUrl}/api/v1/payment/bills/${billId}/generate-payment`;
-    console.log('=== GENERATE PAYMENT API ===');
-    console.log('POST', url);
-    
-    return this.http.post<GeneratePaymentResponse>(url, {}).pipe(
-      tap(response => {
-        console.log('✓ Payment URL generated:', response.payUrl);
-      }),
-      catchError(error => {
-        console.error('✗ Generate payment error:', error);
-        console.error('  - Status:', error.status);
-        console.error('  - Error body:', error.error);
-        return throwError(() => error);
-      })
-    );
+  generatePayment(billId: string): Observable<TransferPayment> {
+    return this.http.post<TransferPayment>(this.apiUrl + '/api/v1/payment/bills/' + billId, {});
   }
+
 }

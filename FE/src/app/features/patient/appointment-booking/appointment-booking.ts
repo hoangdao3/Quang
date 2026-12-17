@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { Component, OnInit, EventEmitter, Output, AfterViewInit } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common'; 
 import { Observable, forkJoin, map, startWith, of, tap, catchError, switchMap, finalize } from 'rxjs'; 
@@ -7,6 +8,7 @@ import { AppointmentService, BranchSimpleDto, DoctorDto, SpecialtyDto } from '..
 import { ToastrService } from 'ngx-toastr';
 import { ChatService } from '../../../core/services/chat.service';
 import * as AOS from 'aos';
+import { Pagination } from '../../../shared/components/pagination/pagination';
 // ✅ THÊM MỚI: Interface cho slot với trạng thái booked
 interface TimeSlot {
   time: string;
@@ -16,11 +18,13 @@ interface TimeSlot {
 @Component({
   selector: 'app-appointment-booking',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, Pagination],
   templateUrl: './appointment-booking.html',
   styleUrl: './appointment-booking.scss'
 })
 export class AppointmentBooking implements OnInit {
+  doctorPage = 0; doctorSize = 6;
+  private doctorFilterKey = '';
   @Output() chatWithDoctor = new EventEmitter<string>();
 
   currentUser: UserDto | null = null;
@@ -58,7 +62,8 @@ export class AppointmentBooking implements OnInit {
     private authService: AuthService,
     private appointmentService: AppointmentService,
     private toastr: ToastrService,
-    private chatService: ChatService
+    private chatService: ChatService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -84,7 +89,11 @@ export class AppointmentBooking implements OnInit {
 
         this.filteredDoctors$ = this.bookingForm.valueChanges.pipe(
           startWith(this.bookingForm.value),
-          map(formValue => this.applyFilters(formValue))
+          map(formValue => {
+            const key = JSON.stringify([formValue.doctorNameFilter, formValue.branchFilter, formValue.specialtyFilter]);
+            if (key !== this.doctorFilterKey) { this.doctorPage = 0; this.doctorFilterKey = key; }
+            return this.applyFilters(formValue);
+          })
         );
 
         this.isLoading = false;
@@ -239,67 +248,26 @@ export class AppointmentBooking implements OnInit {
   }
 
   onBookAppointment() {
-    if (!this.selectedDoctor || !this.selectedDate || !this.selectedTime) return;
-
-    this.isBooking = true; 
-    this.toastr.info('Đang tạo lịch hẹn...');
-
-    const appointmentTimeLocal = `${this.selectedDate}T${this.selectedTime}+07:00`;
-
+    if (this.isBooking || !this.selectedDoctor || !this.selectedDate || !this.selectedTime) return;
+    this.isBooking = true;
     const payload = {
-      doctorId: this.selectedDoctor.id,
-      branchId: this.selectedDoctor.branchId,
-      appointmentTime: appointmentTimeLocal,
+      doctorId: this.selectedDoctor.id, branchId: this.selectedDoctor.branchId,
+      appointmentTime: this.selectedDate + 'T' + this.selectedTime + '+07:00',
       notes: this.bookingForm.get('reason')?.value || ''
     };
-
-    console.log('Bước 1: Chuẩn bị đặt lịch PENDING:', payload);
-
-    this.appointmentService.bookAppointment(payload).pipe(
-      tap(bookResponse => {
-        console.log('Bước 1: Đặt lịch PENDING thành công:', bookResponse);
-        this.toastr.info('Đang tạo link thanh toán...');
-      }),
-      switchMap(bookResponse => {
-        const appointmentId = bookResponse.id;
-        if (!appointmentId) {
-          throw new Error('Không nhận được ID lịch hẹn từ backend.');
-        }
-        console.log(`Bước 2: Gọi API createPayment với ID: ${appointmentId}`);
-        return this.appointmentService.createPayment(appointmentId); 
-      }),
-      catchError(err => {
-        this.isBooking = false;
-
-        // Trường hợp API trả về text (ví dụ createPayment)
-        if (err.status === 200 && err.error?.text && err.statusText === 'OK') {
-          console.warn('Lỗi parsing đã được xử lý (API trả về text), đang lấy URL từ text...');
-          return of(err.error.text);
-        }
-
-        // Trường hợp đặt lịch lỗi: backend trả về chuỗi thuần (plain text)
-        let errorMsg: string;
-        if (typeof err?.error === 'string' && (err.status === 400 || err.status === 409)) {
-          errorMsg = err.error; // ví dụ: "Lịch hẹn này đã có người đặt. Vui lòng chọn thời gian khác."
-        } else {
-          errorMsg = err?.error?.message || err?.error?.error || err?.message || 'Lỗi không xác định';
-        }
-
-        this.toastr.error(errorMsg, 'Thất bại');
-        console.error('Lỗi trong chuỗi đặt lịch/thanh toán:', err);
-        return of(null);
-      })
-    ).subscribe((paymentUrl: string | null) => {
-      this.isBooking = false;
-      
-      if (paymentUrl && typeof paymentUrl === 'string' && paymentUrl.startsWith('http')) {
-        console.log('Bước 3: Nhận được link thanh toán. Đang chuyển hướng...');
-        this.toastr.success('Đã tạo lịch, đang chuyển đến trang thanh toán.');
-        window.location.href = paymentUrl;
-      } else if (paymentUrl) {
-        console.error('Lỗi: API createPayment thành công nhưng không trả về URL hợp lệ.', paymentUrl);
-        this.toastr.error('Không thể lấy link thanh toán, vui lòng thử lại.');
-      }
+    this.appointmentService.bookAppointment(payload).subscribe({
+      next: appointment => {
+        this.isConfirmModalOpen = false;
+        this.appointmentService.createPayment(appointment.id).subscribe({
+          next: payment => { this.isBooking = false; this.router.navigate(['/payments', payment.id]); },
+          error: err => {
+            this.isBooking = false;
+            this.toastr.error(err.error?.message || 'Lịch hẹn đã được lưu. Bạn có thể thanh toán lại từ Lịch hẹn của tôi.');
+            this.router.navigate(['/my-appointments']);
+          }
+        });
+      },
+      error: err => { this.isBooking = false; this.toastr.error(typeof err.error === 'string' ? err.error : err.error?.message || 'Không đặt được lịch hẹn.'); }
     });
   }
 
@@ -309,6 +277,5 @@ export class AppointmentBooking implements OnInit {
   startChat(doctorId: string): void {
     // Trigger mở chat bubble và tạo room với bác sĩ
     this.chatService.triggerOpenChatWith(doctorId);
-    this.toastr.success('Đang mở cửa sổ chat...');
   }
 }

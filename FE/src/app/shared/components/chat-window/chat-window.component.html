@@ -1,4 +1,5 @@
 <div class="chat-window-container">
+  <div role="alert" class="text-danger small p-2" *ngIf="error">{{ error }}</div>
   
   <div *ngIf="currentView === 'rooms'" class="rooms-view">
     <div class="main-header">
@@ -6,17 +7,35 @@
       <button class="btn-close-custom" (click)="close()"><i class="bi bi-x-lg"></i></button>
     </div>
 
+    <div class="contact-search">
+      <label for="chat-user-search" class="visually-hidden">Tìm người để nhắn tin</label>
+      <input id="chat-user-search" class="form-control" type="search" maxlength="100" autocomplete="off" placeholder="Tìm theo email hoặc tên người dùng…" [(ngModel)]="searchTerm" (ngModelChange)="searchUsers()">
+      <small>Tìm bác sĩ, bệnh nhân hoặc người dùng khác để nhắn tin.</small>
+    </div>
     <div class="rooms-list">
+      <ng-container *ngIf="searchTerm.trim()">
+        <p class="p-3 text-muted small" *ngIf="searchTerm.trim().length < 2">Nhập ít nhất 2 ký tự để tìm kiếm.</p>
+        <p class="p-3 small" role="status" *ngIf="searching">Đang tìm…</p>
+        <p class="p-3 text-danger small" role="alert" *ngIf="searchError">{{ searchError }}</p>
+        <p class="p-3 text-muted small" *ngIf="!searching && !searchError && searchTerm.trim().length >= 2 && !contacts.length">Không tìm thấy người dùng.</p>
+        <button type="button" class="room-item contact-result" *ngFor="let contact of contacts" [disabled]="isLoading" (click)="createRoomWithUser(contact.id)">
+          <span class="room-avatar"><i class="bi bi-person-fill"></i></span>
+          <span class="room-info"><strong class="room-name">{{ contact.fullName }}</strong><small class="contact-email">{{ contact.email }}</small><small>{{ roleLabel(contact.role) }}</small></span>
+          <i class="bi bi-chat-dots text-primary"></i>
+        </button>
+      </ng-container>
+      <ng-container *ngIf="!searchTerm.trim()">
       <div *ngIf="isLoading" class="text-center p-4">
         <div class="spinner-border text-primary" role="status"></div>
       </div>
 
       <div *ngIf="!isLoading && rooms.length === 0" class="empty-state">
-        <img src="assets/images/no-chat.png" alt="" onerror="this.style.display='none'">
-        <p>Chưa có cuộc hội thoại nào</p>
+        <button class="btn btn-link" *ngIf="chat.roomError | async" (click)="chat.refreshRooms()">Không tải được danh sách. Thử lại</button>
+        <p *ngIf="!(chat.roomError | async)">Chưa có cuộc hội thoại nào</p>
+        <p>Tìm tên hoặc email ở trên để bắt đầu nhắn tin.</p>
       </div>
 
-      <div class="room-item" *ngFor="let room of rooms" (click)="openRoom(room)">
+      <div class="room-item" *ngFor="let room of visibleRooms" (click)="openRoom(room)">
         <div class="room-avatar">
           <i class="bi bi-person-fill"></i>
         </div>
@@ -31,7 +50,10 @@
           </div>
         </div>
       </div>
+      </ng-container>
     </div>
+    <app-pagination *ngIf="searchTerm.trim().length >= 2 && contactTotal > 0" [compact]="true" [showSize]="false" [page]="contactPage" [size]="contactSize" [total]="contactTotal" [loading]="searching" (pageChange)="contactPage = $event; findContacts()"></app-pagination>
+    <app-pagination *ngIf="!searchTerm.trim() && rooms.length > 0" [compact]="true" [showSize]="false" [page]="roomPage" [size]="roomSize" [total]="rooms.length" (pageChange)="roomPage = $event"></app-pagination>
   </div>
 
   <div *ngIf="currentView === 'chat' && selectedRoom" class="chat-view">
@@ -47,7 +69,7 @@
         </div>
         <div class="header-info">
           <h3>{{ getRoomName(selectedRoom) }}</h3>
-          <p>Đang hoạt động</p>
+          <p>{{ (chat.connected | async) ? 'Đã kết nối' : 'Đang kết nối lại…' }}</p>
         </div>
       </div>
       <div class="header-right">
@@ -57,7 +79,8 @@
 
     <div class="chat-body" #messagesContainer>
       <div class="messages-wrapper">
-        <div *ngIf="messages.length === 0" class="empty-chat">
+        <button *ngIf="hasOlder" class="btn btn-link" [disabled]="isLoading" (click)="loadHistory(true)">Xem tin nhắn cũ hơn</button>
+        <div *ngIf="!isLoading && !error && messages.length === 0" class="empty-chat">
           <p>Hãy bắt đầu cuộc trò chuyện...</p>
         </div>
 
@@ -67,7 +90,7 @@
           
           <div class="message-content">
             <small *ngIf="!isMyMessage(msg)" class="sender-name">
-              {{ getSenderName(msg.senderId, msg) }}
+              {{ msg.senderName || getRoomName(selectedRoom) }}
             </small>
 
             <div class="bubble">
@@ -93,7 +116,7 @@
     <div class="chat-footer">
       <div class="input-pill">
         <textarea 
-          #chatInput
+          #chatInput maxlength="4000"
           rows="1"
           placeholder="Nhập tin nhắn..."
           [(ngModel)]="newMessage"
@@ -102,10 +125,7 @@
           [disabled]="isSending"
         ></textarea>
         
-        <div class="actions">
-          <i class="bi bi-emoji-smile"></i>
-          <i class="bi bi-paperclip"></i>
-        </div>
+
       </div>
 
       <button class="btn-send-circle" (click)="sendMessage()" [disabled]="!newMessage.trim() || isSending">

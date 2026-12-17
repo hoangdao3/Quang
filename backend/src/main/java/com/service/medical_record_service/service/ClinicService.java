@@ -31,27 +31,21 @@ public class ClinicService {
     private final ProductInventoryClient productInventoryClient;
 
     public List<Service> getAllServices(int page, int size, String search, String sortBy, String sortDir) {
-        Pageable pageable = PageRequest.of(
-                page, size,
-                sortDir.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending()
-        );
+        return searchServicesPage(page, size, search, sortBy, sortDir).getContent();
+    }
+
+    public org.springframework.data.domain.Page<Service> searchServicesPage(int page, int size, String search, String sortBy, String sortDir) {
+        String field = java.util.Set.of("id", "serviceName", "price", "createdAt", "updatedAt", "active").contains(sortBy == null ? "" : sortBy) ? sortBy : "serviceName";
+        Sort sort = "desc".equalsIgnoreCase(sortDir) ? Sort.by(field).descending() : Sort.by(field).ascending();
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100), sort.and(Sort.by("id")));
         Specification<Service> spec = (root, query, cb) -> {
-            if (search != null && !search.isEmpty()) {
-                String likePattern = "%" + search.toLowerCase() + "%";
-                Predicate namePredicate = cb.like(cb.lower(root.get("serviceName")), likePattern);
-                Predicate pricePredicate = cb.like(cb.toString(root.get("price")), likePattern);
-                return cb.or(namePredicate, pricePredicate);
-            }
-            return cb.conjunction();
+            if (search == null || search.isBlank()) return cb.conjunction();
+            String pattern = "%" + search.strip().toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            return cb.or(cb.like(cb.lower(root.get("serviceName")), pattern, '\\'),
+                    cb.like(cb.lower(root.get("description")), pattern, '\\'),
+                    cb.like(((org.hibernate.query.criteria.JpaExpression<?>) root.get("price")).cast(String.class), pattern, '\\'));
         };
-        if (serviceRepository instanceof org.springframework.data.jpa.repository.JpaSpecificationExecutor) {
-            org.springframework.data.jpa.repository.JpaSpecificationExecutor<Service> specRepo =
-                    (org.springframework.data.jpa.repository.JpaSpecificationExecutor<Service>) serviceRepository;
-            return specRepo.findAll(spec, pageable).getContent();
-        } else {
-            // fallback if not implemented
-            return serviceRepository.findAll(pageable).getContent();
-        }
+        return serviceRepository.findAll(spec, pageable);
     }
 
     public Service createService(Service service) {

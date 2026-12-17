@@ -1,6 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { FormsModule, NgForm } from '@angular/forms';
+import { ChangePassword } from '../../../shared/components/change-password/change-password';
 import { AuthService, UserDto } from '../../../core/services/auth';
 import { BranchService, Branch } from '../../../core/services/branch.service';
 import { ToastrService } from 'ngx-toastr';
@@ -16,7 +18,7 @@ interface StaffProfileExtended extends UserDto {
 @Component({
   selector: 'app-staff-profile',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, FormsModule, ChangePassword],
   templateUrl: './staff-profile.html',
   styleUrls: ['./staff-profile.scss']
 })
@@ -33,6 +35,10 @@ export class StaffProfile implements OnInit {
   
   // Active tab
   activeTab: string = 'overview';
+  editName = '';
+  editPhone = '';
+  startPage = 'medical-records';
+  savingProfile = false;
 
   constructor(
     private authService: AuthService,
@@ -189,7 +195,35 @@ export class StaffProfile implements OnInit {
 
   // ===== TAB SWITCHING =====
   setActiveTab(tab: string): void {
+    if (tab === 'edit') {
+      this.editName = this.staffProfile?.fullName ?? '';
+      this.editPhone = this.staffProfile?.phoneNumber ?? '';
+    }
+    if (tab === 'settings') this.startPage = this.authService.getStaffStartPage();
     this.activeTab = tab;
+  }
+
+  saveProfile(form: NgForm): void {
+    if (!this.staffProfile || form.invalid || !this.editName.trim() || this.savingProfile) return;
+    this.savingProfile = true;
+    this.authService.updateOwnProfile(this.editName.trim(), this.editPhone.trim()).subscribe({
+      next: user => {
+        this.staffProfile = { ...this.staffProfile, ...user };
+        this.savingProfile = false;
+        this.activeTab = 'overview';
+        this.toastr.success('Đã lưu thông tin cá nhân.');
+      },
+      error: err => {
+        this.savingProfile = false;
+        const message = err.status === 409 ? 'Số điện thoại đã được sử dụng.' : 'Không thể lưu thông tin cá nhân.';
+        this.toastr.error(message);
+      },
+    });
+  }
+
+  saveSettings(): void {
+    this.authService.setStaffStartPage(this.startPage);
+    this.toastr.success('Đã lưu trang mở sau khi đăng nhập trên thiết bị này.');
   }
 
   // ===== GETTERS =====

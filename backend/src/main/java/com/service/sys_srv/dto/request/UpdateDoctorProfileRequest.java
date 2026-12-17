@@ -6,5 +6,7 @@ import lombok.Data;
 public class UpdateDoctorProfileRequest {
     private String specialty;
     private String degree;
+    private String fullName;
+    private String phoneNumber;
 
 }

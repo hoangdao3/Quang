@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-dashboard',
@@ -7,16 +9,20 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <div class="dashboard">
-      <h1 class="mb-4"><i class="bi bi-speedometer2"></i> Staff Dashboard</h1>
+      <h1 class="mb-4"><i class="bi bi-speedometer2"></i> Bảng điều khiển chi nhánh</h1>
+      <p *ngIf="loading" role="status">Đang tải số liệu…</p>
+      <div *ngIf="error" class="alert alert-warning" role="alert">
+        {{ error }} <button type="button" class="btn btn-link" (click)="load()">Tải lại</button>
+      </div>
       
-      <div class="row g-3">
+      <div class="row g-3" *ngIf="stats as data">
         <div class="col-md-3">
           <div class="stat-card">
             <div class="stat-icon bg-primary">
               <i class="bi bi-file-medical"></i>
             </div>
             <div class="stat-content">
-              <h3>0</h3>
+              <h3>{{ data.total }}</h3>
               <p>Tổng Bệnh Án</p>
             </div>
           </div>
@@ -28,8 +34,8 @@ import { CommonModule } from '@angular/common';
               <i class="bi bi-check-circle"></i>
             </div>
             <div class="stat-content">
-              <h3>0</h3>
-              <p>Đã Xử Lý</p>
+              <h3>{{ data.completed }}</h3>
+              <p>Đã hoàn thành</p>
             </div>
           </div>
         </div>
@@ -40,8 +46,8 @@ import { CommonModule } from '@angular/common';
               <i class="bi bi-clock-history"></i>
             </div>
             <div class="stat-content">
-              <h3>0</h3>
-              <p>Chờ Xử Lý</p>
+              <h3>{{ data.pending }}</h3>
+              <p>Chưa hoàn thành</p>
             </div>
           </div>
         </div>
@@ -52,17 +58,13 @@ import { CommonModule } from '@angular/common';
               <i class="bi bi-graph-up"></i>
             </div>
             <div class="stat-content">
-              <h3>0%</h3>
-              <p>Hiệu Suất</p>
+              <h3>{{ (data.total ? data.completed / data.total : 0) | percent:'1.0-1' }}</h3>
+              <p>Tỷ lệ hoàn thành</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="alert alert-info mt-4">
-        <i class="bi bi-info-circle"></i> 
-        Dashboard đang được phát triển. Dữ liệu sẽ được cập nhật sau khi tích hợp API.
-      </div>
     </div>
   `,
   styles: [`
@@ -118,4 +120,27 @@ import { CommonModule } from '@angular/common';
     }
   `]
 })
-export class Dashboard{}
+export class Dashboard {
+  private readonly http = inject(HttpClient);
+  stats?: { total: number; completed: number; pending: number };
+  loading = false;
+  error = '';
+
+  ngOnInit(): void { this.load(); }
+
+  load(): void {
+    this.loading = true;
+    this.error = '';
+    this.http.get<NonNullable<Dashboard['stats']>>(`${environment.apiUrl}/medical-records/staff/dashboard`)
+      .subscribe({
+        next: stats => {
+          this.stats = stats;
+          this.loading = false;
+        },
+        error: err => {
+          this.error = err.status === 403 ? 'Tài khoản chưa có quyền xem thống kê chi nhánh.' : 'Không thể tải số liệu.';
+          this.loading = false;
+        },
+      });
+  }
+}
